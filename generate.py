@@ -18,6 +18,7 @@ parser.add_argument('--task', default='niah_single_1')
 parser.add_argument('--samples', type=int, default=5)
 parser.add_argument('--long', action='store_true', help='Memoize repeated sections for long NIAH. Require published hashes.')
 parser.add_argument('--native-words', action='store_true', help='Disable archive-compatible word encoding')
+parser.add_argument('--transfer-seed',type=int)
 args = parser.parse_args()
 base = Path('.models/RULER/scripts/data').resolve()
 sys.path[:0] = [str(base / 'synthetic'), str(base)]
@@ -114,6 +115,11 @@ sys.argv = [str(script), '--save_dir', 'runs/' + str(args.length),
             '--tokenizer_type', 'hf',
             '--max_seq_length', str(args.length), '--tokens_to_generate', str(task['tokens_to_generate']),
             '--num_samples', str(args.samples), '--template', task['template'] + task['answer_prefix']]
+if args.transfer_seed is not None:
+    sys.argv[2] = f'runs/transfer-{args.transfer_seed}/{args.length}'
+    sys.argv += ['--random_seed',str(args.transfer_seed)]
+    if spec['task']=='qa':
+        sys.argv += ['--pre_samples','1300']
 for key, value in spec['args'].items():
     sys.argv.extend(['--'+key, str(value)])
 if args.long and spec['task']=='niah':
@@ -154,6 +160,8 @@ if args.long and spec['task']=='niah':
     exec(compile(source,str(script),'exec'),dict(__name__='__main__',__file__=str(script),LazyWords=LazyWords))
 else:
     runpy.run_path(str(script), run_name='__main__')
+if args.transfer_seed is not None:
+    raise SystemExit(0)
 known = {r['index']:r for r in rows() if r['task']==args.task and r['length']==args.length}
 with open(f'runs/{args.length}/{args.task}/validation.jsonl', encoding='utf8') as f:
     for line in f:

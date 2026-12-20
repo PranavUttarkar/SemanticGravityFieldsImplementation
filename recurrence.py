@@ -4,10 +4,10 @@ import zlib
 import numpy as np
 
 
-def recurrence(text,bits=22):
+def recurrence(text,bits=22,dual=False):
     # One byte per hash slot. Each bit marks presence in a source region.
     slots = np.zeros(1<<bits,np.uint8)
-    width = (len(text)+5)//6
+    second = np.zeros_like(slots) if dual else None
     words = re.compile(rb'[a-zA-Z]{3,}')
     raw = text.encode()
     width = (len(raw)+5)//6
@@ -19,12 +19,16 @@ def recurrence(text,bits=22):
     for j,start,stop in batches():
         idx = np.fromiter((zlib.crc32(m[0].lower()) for m in words.finditer(raw,start,stop)),np.uint32)
         slots[idx & (len(slots)-1)] |= 1<<j
+        if dual:
+            alt = np.fromiter((zlib.crc32(m[0].lower()[::-1]) for m in words.finditer(raw,start,stop)),np.uint32)
+            second[alt & (len(slots)-1)] |= 1<<j
     # Sample occurrences uniformly across the stream, no sorting by frequency.
     rng = np.random.default_rng(317)
     samples = []
     for j,start,stop in batches():
         hits = [m for m in words.finditer(raw,start,stop)
-                if slots[zlib.crc32(m[0].lower()) & (len(slots)-1)]==63]
+                if slots[zlib.crc32(m[0].lower()) & (len(slots)-1)]==63 and
+                (not dual or second[zlib.crc32(m[0].lower()[::-1]) & (len(slots)-1)]==63)]
         for k in sorted(rng.choice(len(hits),min(64,len(hits)),replace=False)):
             m = hits[k]
             samples.append((m[0].decode(),raw[max(0,m.start()-14):m.end()+14].decode(errors='replace')))

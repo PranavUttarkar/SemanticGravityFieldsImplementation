@@ -1,5 +1,7 @@
 """CPU evidence ablation. Recompute the query-independent sample before any scoring."""
 import json
+import argparse
+from adaptive import Adaptive
 from pathlib import Path
 import subprocess
 import time
@@ -19,21 +21,29 @@ class Reader:
         return self.tok.encode(x,add_special_tokens=False).ids
 
 
-def evaluate(out):
+def evaluate(out,transfer=False):
     model = Reader()
     with archive() as z:
         system = json.loads(z.read(ROOT+'system_prompts.json'))['ruler_and_deep4y']['text']
     system += ' Answer only the final question. Return just the requested answers, with no explanation or repetition of examples.'
     head = model.ids('<bos><|turn>system\n'+system+'<turn|>\n')+model.ids('<|turn>user\n')
     refs = {(r['task'],r['index']):r for r in rows() if r['length']==4194304}
-    for task in ('cwe','qa_1','fwe'):
-        for item in map(json.loads,open(f'runs/4194304/{task}/validation.jsonl',encoding='utf8')):
+    source = 'runs/transfer-1596731' if transfer else 'runs'
+    for task in ('qa_1','cwe','fwe'):
+        for item in map(json.loads,open(f'{source}/4194304/{task}/validation.jsonl',encoding='utf8')):
             i = item['index']
             ref = refs[task,i]
+            if transfer:
+                assert digest(item['input'])!=ref['input_sha256']
+                ref = dict(reference=item['outputs'],input_sha256=digest(item['input']))
             assert digest(item['input'])==ref['input_sha256']
             body,_,question = item['input'].rpartition('\n')
             start = time.perf_counter()
-            if max(map(len,body.splitlines()))>=65536:
+            if transfer:
+                index = Adaptive(body)
+                evidence = index.retrieve(model,question)
+                index.close()
+            elif max(map(len,body.splitlines()))>=65536:
                 samples = recurrence(body,bits=25)
                 # Preserve context, including neighboring distractors.
                 text = body[:125]+'\n'+'\n'.join(s for _,s in samples)
@@ -55,7 +65,11 @@ def evaluate(out):
 
 
 if __name__=='__main__':
-    with open('runs/reader.log','w') as log:
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--transfer',action='store_true')
+    opts = parser.parse_args()
+    dest = 'runs/heldout' if opts.transfer else 'runs/reader'
+    with open(dest+'.log','w') as log:
         proc = subprocess.Popen(['llama-server','-m','.models/gemma-q8.gguf','-c','1536','-np','1',
             '-ub','128','-ctxcp','0','-cram','0','--no-cache-prompt','-t','5','-ngl','0',
             '--no-warmup','--no-webui','--host','127.0.0.1','--port','18972'],stdout=log,stderr=log)
@@ -70,8 +84,8 @@ if __name__=='__main__':
                     time.sleep(1)
             else:
                 raise TimeoutError('llama-server')
-            with open('runs/reader.jsonl','x') as out:
-                evaluate(out)
+            with open(dest+'.jsonl','x') as out:
+                evaluate(out,opts.transfer)
         finally:
             proc.terminate()
             proc.wait(timeout=30)

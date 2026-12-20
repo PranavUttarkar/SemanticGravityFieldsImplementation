@@ -8,7 +8,8 @@ from recurrence import recurrence
 
 
 class Adaptive:
-    def __init__(self,body):
+    def __init__(self,body,robust=False):
+        self.robust = robust
         self.header = body[:125]
         self.view = ''
         self.db = None
@@ -16,8 +17,8 @@ class Adaptive:
         self.disk = 0
         self.sketch = 0
         if re.search(r'(?m)^[^\n]{65536}',body):
-            self.sketch = 1<<25
-            samples = recurrence(body,bits=25)
+            self.sketch = (2<<21) if robust else 1<<25
+            samples = recurrence(body,bits=21,dual=True) if robust else recurrence(body,bits=25)
             self.kind = 'recurrent'
             self.view = '\n'.join(s for _,s in samples)
             self.db = Index(body)
@@ -35,7 +36,10 @@ class Adaptive:
 
     def retrieve(self,model,q):
         if self.view:
-            for term in re.findall(r'\w+(?:-\w+)*',q.lower()):
+            terms = re.findall(r'\w+(?:-\w+)*',q.lower())
+            if self.robust:
+                terms = [a+' '+b for a,b in zip(terms,terms[1:]) if len(a)+len(b)>=9] + [w for w in terms if len(w)>=12]
+            for term in terms:
                 if len(term)<4 or term in self.header.lower():
                     continue
                 hits = self.db.db.execute('SELECT rowid FROM doc WHERE doc MATCH ? LIMIT 9',('"'+term+'"',)).fetchall()
