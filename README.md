@@ -1,6 +1,37 @@
 # Semantic Gravity Fields · independent reconstruction
 
-This repository tests a PyTorch reconstruction of [Fixed Memory, Long Context](https://arxiv.org/abs/2612.17084) using Gemma 4 E2B IT. The original implementation is unpublished. Each score below uses one complete Kaggle T4 run over the same 65 hash-matched 4K RULER prompts, five per task. The comparison uses the [author's archived SGF scores](https://www.semgrav.ai/research/fixed-memory-long-context).
+This repository tests a PyTorch reconstruction of [Fixed Memory, Long Context](https://arxiv.org/abs/2612.17084) using Gemma 4 E2B IT. The original implementation is unpublished. Each complete RULER sweep uses 65 hash-matched prompts, five per task. The comparison uses the [author's archived SGF scores](https://www.semgrav.ai/research/fixed-memory-long-context).
+
+## Shortcut-free comparison, 8K RULER
+
+**Best measured speed and quality tradeoff for mixed tasks** was simple text retrieval, with 85.03% versus 87.18% for full KV, using 82% fewer retained cache bytes and 56% less total inference time. The sharper SGF reconstruction reached 83.64% against the archived 83.44%. We found no reliable overall advantage from the wells. [Full experiment report](PRACTICAL.md) · [Rescored data](results/practical.json)
+
+These runs excluded explicit counting, assignment solving, title and identifier rules. Each used the same 65 hash-verified prompts and Kaggle T4 FP16 inference. Times sum all 65 cases, including varying generation lengths. MB means average pre-answer retained layer tensors and excludes weights, workspaces and document indexes.
+
+| Method | Score | MB | Seconds |
+|---|---:|---:|---:|
+| Full KV | 87.18% | 54.01 | 461.87 |
+| Retrieved text with matched recent window | 85.03% | 9.78 | 203.58 |
+| 768-token source intervals | 84.87% | 11.30 | 200.49 |
+| 1,536-token source intervals | 80.51% | 16.03 | 202.30 |
+| First field, 384 wells | 83.31% | 12.15 | 457.05 |
+| Same replay, zero wells | 83.26% | 9.77 | 424.37 |
+| Refined field, 384 wells | 83.64% | 12.13 | 481.28 |
+| Refined replay, zero wells | 83.26% | 9.75 | 421.25 |
+| Reusable sampled prefix | 79.95% | 10.28 | 196.87 |
+| Cached 320-token tail | 78.82% | 8.46 | 180.96 |
+| Cached tail with distributed selection | 78.82% | 8.46 | 181.34 |
+
+For repeated lookups in a long document, a cached tail plus four time-distributed passages is promising. At 64K it solved 12/12 synthetic ledger cases versus 8/12 with recency ties under the same four-record limit. The general task mix above shows the limits of this specialization. The broad cached-tail diversification sweep used a twelve-record cap.
+
+After installing the dependencies and model below, try independent questions against one local file. The default uses the matched recent window. Add --benchmark-prompt to use the archived system message. Answers are not carried into later questions.
+
+```sh
+python ask.py notes.txt
+python ask.py notes.txt --method tail --spread --spread-limit 4
+```
+
+## Earlier 4K experiments including structured shortcuts
 
 | 4K run | Score | Difference from archive | Evidence |
 |---|---:|---:|---|
@@ -41,7 +72,7 @@ python sweep.py --arm hybrid --output runs/hybrid.jsonl
 python analysis_report.py runs/hybrid.jsonl --arm hybrid
 ```
 
-The default arm named sgf uses independent aligned replay. The performance table uses explicit variants pinned in the [experiment ledger](EXPERIMENTS.md). The harness checks generated inputs and labels before inference. Model weights, datasets and scratch databases are excluded from Git.
+The original sweep arm named sgf uses independent aligned replay. The performance table uses explicit variants pinned in the [experiment ledger](EXPERIMENTS.md). The harness checks generated inputs and labels before inference. Model weights, datasets and scratch databases are excluded from Git.
 
 ## Limits
 

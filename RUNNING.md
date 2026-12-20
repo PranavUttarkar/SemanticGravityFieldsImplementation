@@ -83,3 +83,49 @@ python challenge.py results/challenge.jsonl --audit
 python audit_replay.py
 python verify_results.py
 ```
+
+## Shortcut-free 8K and reused documents
+
+Use the setup at the top. Run each inference command in a fresh path. On Kaggle each paired experiment ran as two independent Python processes with separate CUDA_VISIBLE_DEVICES settings. For local sequential reproduction, run the following from the repository root.
+
+```sh
+python sweep.py --length 8192 --check-only
+python clean.py 8192 0 runs/plain.jsonl
+python clean.py 8192 384 runs/fields.jsonl
+python clean.py --refined 8192 0 runs/links.jsonl
+python clean.py --refined 8192 384 runs/sharp.jsonl
+python clean.py novel 0 runs/novel0.jsonl
+python clean.py novel 384 runs/novel384.jsonl
+python clean.py deep 0 runs/deep0.jsonl
+python clean.py deep 384 runs/deep384.jsonl
+python baselines.py 8192 full runs/full.jsonl
+python baselines.py 8192 rag runs/rag.jsonl
+python reuse.py bench runs/bench.jsonl
+python reuse.py prefix runs/prefix.jsonl
+python spread.py runs/spread.jsonl
+```
+
+To rescore the published files with the generated inputs, run the following.
+
+```sh
+python clean_report.py results/clean8192.jsonl 8192
+python clean_report.py results/refined8192.jsonl 8192
+python clean_report.py results/cleannovel.jsonl novel
+python clean_report.py results/cleandeep.jsonl deep
+python practical_report.py
+```
+
+The optional CPU pilot uses llama-server in PATH and the Q8_0 file linked in PRACTICAL.md at .models/gemma-q8.gguf. Run python q8_control.py with port 18972 free. The server listens on loopback, then exits after three cases.
+
+For independent questions on a local file use python ask.py notes.txt --method prefix. Use --spread to diversify close scores, --method tail to cache just the recent tail, or --method rag to process retrieved text and recent tokens anew. Blank input ends the session. No question or response is added to future prompts. Document ingestion reads the whole UTF-8 file into host memory. SQLite temporary files can spill to disk. The interactive tool uses a document QA system instruction, except field mode retains the archive prompt to match its 47-token anchor.
+
+For the two source-window tests run python windows.py 768 runs/small.jsonl and python windows.py 1536 runs/large.jsonl. Concatenate the complete JSONL files for both budgets to reproduce the windows8192 bundle. Paired files are always concatenated as whole rows. The practical report checks every 8K input hash and score, replay parity within matched comparisons, range budgets, and the synthetic outputs.
+
+For the cached-tail 8K comparison and follow-up 64K controls use these commands. The two tail outputs concatenate into tail8192.jsonl and the two holdout outputs into factorcontrol.jsonl.
+
+```sh
+python reuse.py tail runs/tail.jsonl
+python reuse.py diverse runs/diverse.jsonl
+python spread.py runs/control-tail.jsonl tail
+python spread.py runs/control-prefix.jsonl prefix
+```

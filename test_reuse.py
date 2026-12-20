@@ -27,6 +27,16 @@ class Model:
 
 
 class Reuse(unittest.TestCase):
+    def test_compact_boundary(self):
+        from reuse import matched_recent
+        for length in (562,640,641,710,7800,8192,9011):
+            seen=0
+            for i in range(0,length,128):
+                seen+=min(length-i,128)
+                if seen>=559:
+                    seen=431
+            self.assertEqual(matched_recent(length,47),seen-47)
+
     def test_range_budget(self):
         from windows import windows
         import random

@@ -1,5 +1,6 @@
 """Repeated independent questions about one local UTF-8 file."""
 import argparse
+from functools import partial
 from pathlib import Path
 import sys
 import torch
@@ -24,8 +25,10 @@ def ask(doc,question,policy,limit):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('file',type=Path)
-    p.add_argument('--method',choices=('prefix','rag','tail','full','field'),default='prefix')
+    p.add_argument('--method',choices=('compact','prefix','rag','tail','full','field'),default='compact')
     p.add_argument('--spread',action='store_true',help='Diversify close retrieval scores across the document')
+    p.add_argument('--spread-limit',type=int,choices=(4,12),default=4)
+    p.add_argument('--benchmark-prompt',action='store_true',help='Use the archived Gemma system instruction')
     p.add_argument('--limit',type=int,default=128)
     p.add_argument('--question',action='append',help='Repeat for batch mode. Interactive if omitted.')
     a=p.parse_args()
@@ -38,7 +41,7 @@ def main():
     model=Gemma(device='cuda' if torch.cuda.is_available() else 'cpu')
     head=model.ids('<bos><|turn>system\nAnswer from the document. Say if the evidence is missing.'
                    '<turn|>\n<|turn>user\n')
-    if a.method=='field':
+    if a.method=='field' or a.benchmark_prompt:
         from reuse import chat
         head=chat(model)  # matched 47-token anchor
     if a.method=='full' and len(model.ids(text))+len(head)+a.limit+128>131072:
@@ -65,7 +68,8 @@ def main():
             if not q.strip() or len(model.ids(q))>120:
                 print('Use 1–120 tokens per question.',file=sys.stderr)
                 continue
-            print(ask(doc,q,spread if a.spread else shortlist,a.limit))
+            policy=partial(spread,cap=a.spread_limit) if a.spread else shortlist
+            print(ask(doc,q,policy,a.limit))
     finally:
         doc.close()
 

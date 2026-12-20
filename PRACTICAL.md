@@ -29,3 +29,54 @@ The comparison with standard text retrieval at 8K also changes the tail size, ev
 * All byte counts are retained layer tensors sampled before the final question. They include local KV and field metadata. They exclude model weights, transient activations, allocator overhead, tokenizer arrays, the SQLite index and separately retained branches. They measure neither peak device memory nor total host RAM. Full KV uses the same sliding local layers as the other arms.
 * The 65-prompt timings sum per-case seconds, exclude model loading and vary with answer length. Different arms can run on different T4 workers. The repeated-query benchmark warms one model on one GPU and synchronizes at timing boundaries. It uses six questions per document with a 48-token answer cap. Cold first token includes setup. The follow-up median includes search, branch construction, question prefill and one greedy token. Total time includes setup once and all six generations. Timings are single runs in this research implementation. Optimized serving engines can have different tradeoffs.
 * Five examples per task and shared generators give weak statistical power. Intervals are 10,000 paired resamples within each fixed task. The 8K inputs influenced development. Neither a narrow score difference nor a small pilot proves a general accuracy advantage.
+
+## Wider neighborhoods and stronger controls
+
+The [window method](windows.py) runs the generic linked search over the full source. Each resulting position anchors an interval and the document end always anchors another. A binary search grows these intervals to fit 768 or 1,536 source tokens. The model processes their union in document order once per question. Overlaps cost nothing extra. This trades a larger temporary cache for surrounding context. It does not need to read the full document with the transformer. It still builds an index, and the measured single-question runner includes that work each time.
+
+For the repeated-question experiment, a fifth arm called tail uses an ordinary reusable prefix of the final 320 tokens plus the same header. Its retrieved text follows the tail. This is a stronger baseline than rebuilding a prompt for every question and isolates whether the eight older samples help. The branch size is the active cache after preparing the evidence. In a live application the immutable base and the branch may coexist. Some tensors initially share storage, and the current PyTorch implementation concatenates into new tensors. Summing base and branch gives a conservative count for those two states alone. A zero-byte RAG base means no document KV is retained between requests. Its SQLite index and stored tail still take space.
+
+The two latency documents contain 8,168 and 32,742 body tokens and six independent lookups apiece, each with one to three expected numbers. A 48-token cap limits output verbosity but can also truncate an answer. These are controlled lookups on synthetic ledgers, not multi-turn conversational reasoning. The implementation never caches a generated answer for reuse.
+
+## Run ledger
+
+The [Kaggle notebook](https://www.kaggle.com/code/pranavuttarkar/gemma-sgf-ruler-replication) is private. All inference data below are independent of the earlier hybrid runs.
+
+| Version | Git revision | Content |
+|---|---|---|
+| 385635123 | 6e2644a | [8K clean](results/clean8192.jsonl) |
+| 385635256 | 6e2644a | [16K and 32K ledgers](results/cleannovel.jsonl) |
+| 385637504 | 07aa1ef | [64K and 128K ledgers](results/cleandeep.jsonl) |
+| 385639415 | 31ab858 | [8K refined](results/refined8192.jsonl) |
+| 385639995 | 7ef3128 | [8K full and text retrieval](results/base8192.jsonl) |
+| 385643405 | 73c5981 | [Sampled prefix](results/prefix.jsonl), [timings](results/bench.jsonl), [64K holdout](results/spread.jsonl) |
+| 385644179 | c0a1566 | [8K source windows](results/windows8192.jsonl) |
+
+The cached-tail replication used commit cba355a, Kaggle version 385646114. The second 64K comparison used commit 51c48aa, version 385647037. It repeats twelve previously tested documents as an ablation. There are still only twelve distinct inputs. Both cached bases use the same candidates for a given search policy. Within 10% of the top score, the control takes top-ranked matches with newest first on ties. The alternative spreads selection across the source. Each policy gets both a four-record and a twelve-record cap, with the same 128-token ceiling. Some cases use fewer passages, so the report includes actual record and token counts. These cases are diagnostic rather than a blind validation of a new general method.
+
+The sample positions and the 320-token tail in the prefix prototype are engineering choices. No learned parameters or retriever training were used. The SQLite index still grows with the document, and the entire input is tokenized on the host in these prototypes. A useful next test is a randomized crossover on longer multi-document QA, with natural distractors, corrections, unanswerable questions, and measured process and GPU allocator peaks. A deployed service should also measure concurrent branches, cache-copy overhead, disk bandwidth and eviction across multiple documents.
+
+## Findings from the matched runs
+
+[All paired intervals and scores](results/practical.json) use regenerated or archived targets. At 8K, the first field gained 0.051 points over matched retrieval, with a paired 95% interval of −5.026 to +5.077. The refined field gained 0.385 points, interval −4.360 to +4.949. Its six wins and four losses do not establish a reliable advantage. The aggregate was 0.205 points above archived SGF and 3.538 below our native full KV. Plain retrieval gave up 2.154 points relative to our full KV, interval −7.949 to +3.795. Reading only selected text cut measured time from 461.87 to 203.58 seconds. The active layer state dropped from 54.01 to 9.78 MB on average. No optimized production runtime was measured.
+
+### Independent questions on one 32K document
+
+| Method | Exact sets / 6 | Setup s | Cold first token s | Median later first token ms | Six answers incl. setup s | Base MB | Max prepared branch MB |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Full KV | 1 | 24.111 | 24.221 | 108.81 | 36.938 | 207.86 | 207.86 |
+| First field | 6 | 18.356 | 18.495 | 135.65 | 24.873 | 11.46 | 11.87 |
+| Sampled prefix | 5 | 0.386 | 0.517 | 125.40 | 6.139 | 9.74 | 10.16 |
+| Retrieved text with 320-token tail | 4 | 0.072 | 0.381 | 308.81 | 6.483 | 0 | 8.08 |
+| Cached tail | 6 | 0.274 | 0.402 | 125.79 | 6.520 | 6.83 | 8.08 |
+
+The field's 32K setup beat full KV while losing to every selective approach. Full KV had the fastest median follow-up once loaded. The cached tail reduced median follow-up delay by 59% over recomputing text retrieval with the same cutoff. Both of those approaches took about 6.5 seconds end to end. The cached tail generated 91 tokens versus 74 for recomputation. Full KV generated 124, hitting the 48-token cap twice, with 13 extra integer values and only 33% target recall. The secondary strict integer check reproduced every method's exact-set count. At 8K, full KV again answered 1/6 and the field and cached tail each answered 6/6. Full KV still won on the broader RULER suite. See the [raw timed answers](results/bench.jsonl) before extrapolating these two documents to real traffic.
+
+### Does temporal coverage matter at equal record counts?
+
+| Cached state | Recent 4 | Distributed 4 | Recent up to 12 | Distributed up to 12 |
+|---|---:|---:|---:|---:|
+| Tail | 8/12 | 12/12 | 9/12 | 12/12 |
+| Samples plus tail | 7/12 | 11/12 | 8/12 | 11/12 |
+
+The [factorial test](results/factorcontrol.jsonl) used exactly four records on every example for both four-record variants, with 701 total source tokens for the recent control and 685 for the distributed policy. The tail arms took 7.585 and 7.346 seconds respectively after setup. All three misleading-suffix cases flipped from wrong to right. These are small, synthetic, format-specific results. Selection diversity made no score difference on the [complete 8K comparison](results/tail8192.jsonl), where the default distributed cap was twelve. The broad recommendation remains compact text retrieval. Use the cached-tail strategy when repeated lookups and latency dominate, and validate on your own workloads.

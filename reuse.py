@@ -38,6 +38,16 @@ def feed(model,cache,ids):
         model.feed(cache,ids[i:i+128],False)
 
 
+def matched_recent(length,anchor):
+    """Retain the same tail as 128-token ingestion with batched overflow."""
+    seen=0
+    for start in range(0,length,128):
+        seen+=min(128,length-start)
+        if seen>=anchor+384+128:
+            seen=anchor+384
+    return seen-anchor
+
+
 class Document:
     def __init__(self,model,head,body,method):
         self.model=model
@@ -59,7 +69,9 @@ class Document:
                 feed(model,self.base,head+preview(enc.ids))
             elif method=='tail':
                 feed(model,self.base,head+enc.ids[-self.recent:])
-            elif method=='rag':
+            elif method in ('rag','compact'):
+                if method=='compact':
+                    self.recent=min(self.length,matched_recent(len(head)+self.length,len(head)-3))
                 self.tail=enc.ids[-self.recent:]
             else:
                 raise ValueError(method)
@@ -80,7 +92,7 @@ class Document:
             if self.method=='field':
                 from orbital import joint
                 joint(self.model,branch,self.head[:-len(self.model.ids('<|turn>user\n'))],records)
-            elif self.method=='rag':
+            elif self.method in ('rag','compact'):
                 feed(self.model,branch,self.head+ids+self.tail)
             else:
                 feed(self.model,branch,ids)
