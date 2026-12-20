@@ -41,12 +41,15 @@ def audit(path,suite):
         groups[f'{key[0]}/{key[1]}'].append(record)
         paired.append(record)
     data=np.asarray(paired)
-    matrix=np.asarray(list(groups.values()))
+    # Unequal tiny stress strata do not support an informative interval.
+    ci=None
+    if suite.isdigit():
+        ci=paired_bootstrap(np.asarray(list(groups.values()))).round(3).tolist()
     return dict(n=len(paired),columns=['retrieval','field','delta_pp']+(['paper'] if suite.isdigit() else []),
                 means=data.mean(0).round(3).tolist(),
                 wins=int(sum(data[:,2]>0)),losses=int(sum(data[:,2]<0)),
                 ties=int(sum(data[:,2]==0)),
-                ci95=paired_bootstrap(matrix).round(3).tolist(),
+                ci95=ci,
                 per_task={k:np.mean(v,axis=0).round(3).tolist() for k,v in groups.items()},
                 costs=[dict(wells=w,seconds=round(sum(actual[k,w]['seconds'] for k in expected),2),
                             peak_sampled_bytes=max(actual[k,w]['bytes'] for k in expected)) for w in (0,384)])
