@@ -28,7 +28,7 @@ def evaluate(model, prompt, arm, cfg, limit):
     peak = 0
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)/'store.sqlite'
-        orbit = Orbit(path) if arm in ('sgf', 'recall') else None
+        orbit = Orbit(path) if arm in ('sgf', 'recall', 'grouped') else None
         statements = re.finditer(r'[^\n]{1,192}(?=\s|$)\s*|\n+|[^\n]{1,192}', body + sep)
         pending = next(statements, None)
         consumed = len(head)
@@ -51,7 +51,7 @@ def evaluate(model, prompt, arm, cfg, limit):
         if orbit:
             selected = orbit.pick(question, len(prefix)-len(cache[4].exact)+cfg.anchor)
             orbit.close()
-            selected = rehydrate(model, cache, system, selected)
+            selected = rehydrate(model, cache, system, selected, grouped=arm=='grouped')
         peak = max(peak, sum(f.nbytes() for f in cache))
         answer = model.generate(cache, tail, limit)
         return dict(answer=answer, prompt_tokens=len(prefix)+len(tail),
@@ -62,7 +62,7 @@ def evaluate(model, prompt, arm, cfg, limit):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
-    p.add_argument('--arms', nargs='+', default=['sgf'], choices=['sgf','field','stream','full','recall'])
+    p.add_argument('--arms', nargs='+', default=['sgf'], choices=['sgf','field','stream','full','recall','grouped'])
     p.add_argument('--length', type=int, default=4096)
     p.add_argument('--task', default='niah_single_1')
     p.add_argument('--indices', nargs='+', type=int, default=[0])

@@ -61,11 +61,17 @@ class Orbit:
         self.db.close()
 
 
-def rehydrate(model, cache, system, records):
+def rehydrate(model, cache, system, records, grouped=False):
     remaining = cache[4].cfg.recall
     delivered = []
     for i in (4, 9, 14):
         cache[i].pool = cache[i].pool[:0].clone()
+    if grouped and records:
+        # Test whether retaining dependencies between records is more useful
+        # than recreating each original left context independently.
+        combined = '\n'.join(s.strip() for s,_ in records)
+        if len(model.ids(combined)) <= remaining:
+            records = [(combined, records[0][1])]
     for body, prefix in records:
         record = model.ids(body)
         if not record or len(record) > remaining:

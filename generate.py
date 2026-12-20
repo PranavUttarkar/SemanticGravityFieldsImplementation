@@ -16,6 +16,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--length', type=int, default=4096)
 parser.add_argument('--task', default='niah_single_1')
 parser.add_argument('--samples', type=int, default=5)
+parser.add_argument('--native-words', action='store_true', help='Disable archive-compatible word encoding')
 args = parser.parse_args()
 base = Path('.models/RULER/scripts/data').resolve()
 sys.path[:0] = [str(base / 'synthetic'), str(base)]
@@ -36,6 +37,16 @@ def select_fast(*unused):
 
 tokenizer.select_tokenizer = select_fast
 spec = yaml.safe_load((base.parent/'synthetic.yaml').read_text())[args.task]
+if not args.native_words and spec['task'] in ('niah','common_words_extraction'):
+    import wonderwords
+    original = wonderwords.random_word._get_words_from_text_file
+
+    def compatible_words(filename):
+        # Affected 8K lists contain jalape<U+FFFD>o. The archived bytes
+        # correspond to reading the UTF-8 word list as Windows-1252.
+        return [w.encode('utf8').decode('cp1252', errors='replace') for w in original(filename)]
+
+    wonderwords.random_word._get_words_from_text_file = compatible_words
 task = TASKS[spec['task']]
 script = base / 'synthetic' / (spec['task']+'.py')
 sys.argv = [str(script), '--save_dir', 'runs/' + str(args.length),

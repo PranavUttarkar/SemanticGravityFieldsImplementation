@@ -1,0 +1,16 @@
+{"tokens": 128, "wells": 0, "exact": 128, "bytes": 262272, "last_position": 127, "seconds": 0.03}
+{"tokens": 256, "wells": 0, "exact": 256, "bytes": 524544, "last_position": 255, "seconds": 0.031}
+{"tokens": 512, "wells": 0, "exact": 512, "bytes": 1049088, "last_position": 511, "seconds": 0.033}
+{"tokens": 1024, "wells": 384, "exact": 431, "bytes": 1674159, "last_position": 1023, "seconds": 0.057}
+{"tokens": 2048, "wells": 384, "exact": 431, "bytes": 1674159, "last_position": 1071, "seconds": 0.112}
+{"tokens": 4096, "wells": 384, "exact": 431, "bytes": 1674159, "last_position": 1071, "seconds": 0.213}
+{"tokens": 8192, "wells": 384, "exact": 431, "bytes": 1674159, "last_position": 1071, "seconds": 0.413}
+{"tokens": 16384, "wells": 384, "exact": 431, "bytes": 1674159, "last_position": 1071, "seconds": 0.786}
+{"tokens": 32768, "wells": 384, "exact": 431, "bytes": 1674159, "last_position": 1071, "seconds": 1.573}
+{"tokens": 65536, "wells": 384, "exact": 431, "bytes": 1674159, "last_position": 1071, "seconds": 3.035}
+{"tokens": 131072, "wells": 384, "exact": 431, "bytes": 1674159, "last_position": 1071, "seconds": 6.229}
+{"tokens": 262144, "wells": 384, "exact": 431, "bytes": 1674159, "last_position": 1071, "seconds": 12.676}
+{"tokens": 524288, "wells": 384, "exact": 431, "bytes": 1674159, "last_position": 1071, "seconds": 24.985}
+{"tokens": 1048576, "wells": 384, "exact": 431, "bytes": 1674159, "last_position": 1071, "seconds": 50.138}
+{"tokens": 2097152, "wells": 384, "exact": 431, "bytes": 1674159, "last_position": 1071, "seconds": 101.054}
+{"tokens": 4194304, "wells": 384, "exact": 431, "bytes": 1674159, "last_position": 1071, "seconds": 201.858}

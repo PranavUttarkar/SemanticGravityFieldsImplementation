@@ -1,0 +1,9 @@
+{"method": "raw", "split": "first_half", "n": 212, "top1": 112, "top4": 162, "competitor4": 51}
+{"method": "raw", "split": "second_half", "n": 212, "top1": 88, "top4": 147, "competitor4": 80}
+{"method": "raw", "split": "all", "n": 424, "top1": 200, "top4": 309, "competitor4": 131}
+{"method": "content", "split": "first_half", "n": 212, "top1": 114, "top4": 169, "competitor4": 61}
+{"method": "content", "split": "second_half", "n": 212, "top1": 91, "top4": 151, "competitor4": 85}
+{"method": "content", "split": "all", "n": 424, "top1": 205, "top4": 320, "competitor4": 146}
+{"method": "recent", "split": "first_half", "n": 212, "top1": 112, "top4": 171, "competitor4": 48}
+{"method": "recent", "split": "second_half", "n": 212, "top1": 105, "top4": 159, "competitor4": 62}
+{"method": "recent", "split": "all", "n": 424, "top1": 217, "top4": 330, "competitor4": 110}

@@ -69,3 +69,28 @@ class Tests(unittest.TestCase):
             self.f.read(torch.randn(3,2,8), torch.ones(3,dtype=torch.bool),
                         torch.randn(2,3,8), torch.ones(4))
         self.assertGreater(self.f.usage.sum(), 0)
+
+    def test_short_context_attention(self):
+        full = Field(self.c,torch.empty(0,2,8),'full')
+        freq = torch.rand(4)
+        for _ in range(4):
+            kv = torch.randn(3,2,8)
+            q = torch.randn(3,8)
+            outputs = []
+            for field in [self.f,full]:
+                data,p,pos,bias = field.read(kv,torch.ones(3,dtype=torch.bool))
+                weights = (rotate(q,pos,freq) @ rotate(data[:,0],p,freq).T + bias).softmax(-1)
+                outputs.append(weights @ data[:,1])
+            torch.testing.assert_close(*outputs)
+
+    def test_spacing_dense(self):
+        x = frame(torch.arange(384.),4194304,47,944,639)
+        self.assertTrue(x.min()>=47 and x.max()<=304.001)
+        self.assertGreaterEqual(x.diff().min(),257/383-1e-4)
+
+    def test_duplicate_key_bias(self):
+        # Equal logits for m identical keys collapse exactly at log(m).
+        logits = torch.tensor([1.,1.,1.,2.])
+        values = torch.tensor([4.,4.,4.,-3.])
+        merged = torch.tensor([1.,2.])+torch.tensor([3.,1.]).log()
+        torch.testing.assert_close(logits.softmax(0) @ values,merged.softmax(0) @ values[[0,3]])
