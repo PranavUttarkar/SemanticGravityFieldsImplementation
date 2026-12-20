@@ -126,6 +126,7 @@ def main():
     parser.add_argument('--length',type=int,default=4194304)
     parser.add_argument('--robust',action='store_true')
     parser.add_argument('--transfer-seed',type=int)
+    parser.add_argument('--variants',action='store_true')
     args = parser.parse_args()
     model = Gemma(device='cuda')
     model.generate(model.cache(full=True),chat(model),2)
@@ -141,12 +142,18 @@ def main():
                     lambda r:write(dict(r,seed=args.seed,source=sha)),target<100000)
         else:
             official = {(r['task'],r['index']):r for r in rows() if r['length']==args.length}
+            if args.variants:
+                with open('results/million_focus.jsonl') as f:
+                    variant_hashes = {r['input_sha256'] for r in map(json.loads,f) if not r['matched'] and r['length']==args.length}
             folder = 'runs' if args.transfer_seed is None else f'runs/transfer-{args.transfer_seed}'
             for task in args.ruler:
                 with Path(folder,str(args.length),task,'validation.jsonl').open(encoding='utf8') as f:
                     for item in map(json.loads,f):
                         ref = official[task,item['index']]
                         sha = digest(item['input'])
+                        if args.variants:
+                            assert sha in variant_hashes and sha!=ref['input_sha256']
+                            ref = dict(input_sha256=sha,reference=item['outputs'],prompt_tokens=item['length'])
                         if args.transfer_seed is not None:
                             assert sha!=ref['input_sha256']
                             ref = dict(input_sha256=sha,reference=item['outputs'],prompt_tokens=item['length'])

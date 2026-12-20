@@ -31,13 +31,13 @@ def verify_ledgers(name):
         if name=='fanout21':
             methods = ['index','hybrid']+(['quest','sink'] if target==32768 else [])
         else:
-            methods = ['Index','Packed','expand']
+            methods = ['Index','Packed','expand']+(['ExactPages'] if name=='tagged26' else [])
         assert sorted((r['method'],r['index']) for r in rs)==sorted((m,i) for m in methods for i in range(8))
         for r in rs:
             q,refs = tests[r['index']]
             assert r['source']==sha and digest(q)==r['question_hash']
             assert r['score']==score('lookup',r['answer'],refs)
-    assert len(results)==48 and len(groups)==2
+    assert len(results)==(64 if name=='tagged26' else 48) and len(groups)==2
     report(results)
 
 
@@ -51,7 +51,7 @@ def ruler(name,methods,n,transfer=False):
     for k,rs in by_case.items():
         ref = official[k]
         if transfer:
-            path = Path('runs/transfer-1596731/4194304',k[0],'validation.jsonl')
+            path = Path('runs/4194304' if name=='variants27' else 'runs/transfer-1596731/4194304',k[0],'validation.jsonl')
             with path.open(encoding='utf8') as f:
                 item = next(x for x in map(json.loads,f) if x['index']==k[1])
             assert digest(item['input'])!=ref['input_sha256']
@@ -83,13 +83,17 @@ if __name__=='__main__':
     parser.add_argument('runs',nargs='+')
     for name in parser.parse_args().runs:
         print(name)
-        if name in ('fanout21','transfer24'):
+        if name in ('fanout21','transfer24','tagged26'):
             verify_ledgers(name)
         elif name in ('reader','heldout'):
             ruler(name,['cpu'],15,name=='heldout')
         elif name=='priority22':
             ruler(name,['spans','sample','hybrid'],15)
-        elif name=='adaptive23':
+        elif name=='variants27':
+            ruler(name,['index','hybrid'],25,True)
+        elif name=='transfer25':
+            ruler(name,['index','hybrid'],15,True)
+        elif name in ('adaptive23','dual25'):
             ruler(name,['index','hybrid'],40)
         else:
             raise ValueError(name)
