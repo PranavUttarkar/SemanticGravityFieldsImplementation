@@ -1,0 +1,5 @@
+.models/
+__pycache__/
+*.sqlite*
+.venv/
+runs/

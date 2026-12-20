@@ -1,0 +1,9 @@
+torch>=2.6
+safetensors>=0.5
+tokenizers>=0.21
+wonderwords==3.0.1
+numpy
+tenacity
+tqdm
+nltk
+pyyaml
