@@ -49,14 +49,14 @@ def shortlist(db,question,model,budget):
     return sorted(records,key=lambda r:seen[r[0]][1])
 
 
-def novel(tok,length,index,seed=813712):
+def novel(tok,length,index,seed=813712,hard=False):
     """Fresh natural-language records, names, placements, distractors and answers."""
     rng=random.Random(f'ledger-{seed}-{length}-{index}')
     names=[a+' '+b for a in 'Alder Cedar Moss Ash Juniper Pine Hazel Reed Elm Fir Oak Willow'.split()
            for b in 'Cove Pass Hill Bank Lake Mill Yard Gate Fort Point Ridge Grove'.split()]
     rng.shuffle(names)
     key=names.pop()
-    codes=iter(rng.sample(range(1000000,10000000),6000))
+    codes=iter(rng.sample(range(1000000,10000000),12000 if hard else 6000))
     def record(name):
         return f'{name} logged shipment {next(codes)} with the evening crew.\n'
     lines=[record(rng.choice(names)) for _ in range(length//12)]
@@ -84,15 +84,24 @@ def novel(tok,length,index,seed=813712):
         refs=colors[:1]
         flags=[colors[0]]*18+[rng.choice(colors[1:]) for _ in range(12)]
         rng.shuffle(flags)
+        if hard:
+            flags=[colors[0]]*80+[colors[1]]*20
+            rng.shuffle(flags)
+            flags.extend([colors[1]]*6)
         for j,color in enumerate(flags):
-            lines[int((j+1)*n/34)]=f'Inspection {j+1} displayed the {color} flag.\n'
+            lines[int((j+1)*n/(len(flags)+4))]=f'Inspection {j+1} displayed the {color} flag.\n'
         question='Which flag color was displayed most frequently across inspections? Reply with one color.'
         task='aggregate'
     return task,''.join(lines)+question,refs
 
 
 def cases(suite,tok):
-    if suite=='novel':
+    if suite=='deep':
+        for length,indices in [(65536,[0,1,2,5]),(131072,[0,2])]:
+            for i in indices:
+                t,x,y=novel(tok,length,i,seed=490521,hard=True)
+                yield length,t,i,x,y
+    elif suite=='novel':
         for length in (16384,32768):
             for i in range(6):
                 t,x,y=novel(tok,length,i)
