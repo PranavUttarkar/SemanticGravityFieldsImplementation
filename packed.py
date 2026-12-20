@@ -1,5 +1,5 @@
 """Compressed text pages with a lossy posting directory and verified reads."""
-import math
+import sqlite3
 import re
 import tempfile
 import zlib
@@ -20,7 +20,7 @@ class Packed:
     def __init__(self,body):
         self.file = tempfile.TemporaryFile()
         offsets = array('Q',[0])
-        postings = array('I')
+        postings = array('Q')
         raw = body.encode()
         start = 0
         while start<len(raw):
@@ -31,14 +31,15 @@ class Packed:
             page_id = len(offsets)-1
             if page_id>=65536:
                 raise ValueError('Shard documents over 65536 pages')
-            postings.extend((key<<16)|page_id for key in {bucket(m[0]) for m in WORD.finditer(page)})
+            postings.extend((key<<16)|page_id for key in {zlib.crc32(m[0].lower()) & 0xffffff for m in WORD.finditer(page)})
             self.file.write(zlib.compress(page,1))
             offsets.append(self.file.tell())
             start = end
         self.n = len(offsets)-1
-        entries = np.frombuffer(postings,dtype=np.uint32)
+        entries = np.frombuffer(postings,dtype=np.uint64)
         entries.sort()
-        counts = np.bincount(entries>>16,minlength=65536)
+        buckets = (entries>>24).astype(np.int32)
+        counts = np.bincount(buckets,minlength=65536)
         cap = max(8,self.n//10)
         live = counts<=cap
         self.offset = self.file.tell()
@@ -46,7 +47,10 @@ class Packed:
         self.directory = self.file.tell()
         self.file.write(np.r_[0,np.cumsum(counts*live)].astype(np.uint32))
         self.data = self.file.tell()
-        self.file.write(entries[live[entries>>16]].astype(np.uint16))
+        kept = entries[live[buckets]]
+        self.file.write(kept.astype(np.uint16))
+        self.tags = self.file.tell()
+        self.file.write((kept>>16).astype(np.uint8))
         self.disk = self.file.tell()
         self.file.flush()
 
@@ -57,10 +61,13 @@ class Packed:
         return zlib.decompress(self.file.read(b-a))
 
     def candidates(self,term):
-        self.file.seek(self.directory+4*bucket(term))
+        self.file.seek(self.directory+4*((zlib.crc32(term.lower())>>8) & 65535))
         a,b = map(int,np.frombuffer(self.file.read(8),dtype=np.uint32))
         self.file.seek(self.data+2*a)
-        return np.frombuffer(self.file.read(2*(b-a)),dtype=np.uint16)
+        ids = np.frombuffer(self.file.read(2*(b-a)),dtype=np.uint16)
+        self.file.seek(self.tags+a)
+        tags = np.frombuffer(self.file.read(b-a),dtype=np.uint8)
+        return ids[tags==zlib.crc32(term.lower())%256]
 
     def retrieve(self,model,q,depth=1,budget=384):
         original = {m[0].lower() for m in WORD.finditer(q.encode())}
@@ -111,3 +118,35 @@ class Packed:
 
     def close(self):
         self.file.close()
+
+
+class ExactPages(Packed):
+    """Same page boundaries, expansion, reader and budget with SQLite FTS5 postings."""
+    def __init__(self,body):
+        self.db = sqlite3.connect('')
+        self.db.execute('CREATE VIRTUAL TABLE doc USING fts5(body,detail=none,columnsize=0)')
+        raw = body.encode()
+        self.n = start = 0
+        while start<len(raw):
+            end = min(start+8192,len(raw))
+            if end<len(raw):
+                end = raw.rfind(b'\n',start+4096,end)+1 or end
+            page = raw[start:end].decode(errors='replace')
+            self.db.execute('INSERT INTO doc(rowid,body) VALUES(?,?)',(self.n,page))
+            self.n += 1
+            start = end
+        self.db.commit()
+        self.db.execute('PRAGMA query_only=on')
+        self.disk = self.db.execute('PRAGMA page_count').fetchone()[0]*self.db.execute('PRAGMA page_size').fetchone()[0]
+
+    def candidates(self,term):
+        cap = max(8,self.n//10)
+        ids = [i for i, in self.db.execute('SELECT rowid FROM doc WHERE doc MATCH ? LIMIT ?',
+               ('"'+term.decode()+'"',cap+1))]
+        return ids if len(ids)<=cap else []
+
+    def page(self,p):
+        return self.db.execute('SELECT body FROM doc WHERE rowid=?',(p,)).fetchone()[0].encode()
+
+    def close(self):
+        self.db.close()

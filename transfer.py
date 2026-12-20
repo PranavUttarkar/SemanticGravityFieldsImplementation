@@ -9,7 +9,7 @@ from fanout import ledger, reveal
 from clean import digest
 from gemma import Gemma
 from hybrid import Index,branch,retained
-from packed import Packed
+from packed import Packed,ExactPages
 from reference import score
 from reuse import clock,chat,feed
 
@@ -45,10 +45,10 @@ def trial(model,out,name,body,n,make_questions,seed):
     head = chat(model)
     frozen = model.cache(full=True)
     start = clock()
-    feed(model,frozen,head)
+    feed(model,frozen,head+model.ids('Use the records below to answer the question. Return only the answer, without explanations.\n'))
     overhead = clock()-start
     methods = {}
-    for cls in (Index,Packed):
+    for cls in (Index,Packed,ExactPages):
         start = clock()
         index = cls(body)
         duration = clock()-start+overhead
@@ -59,14 +59,14 @@ def trial(model,out,name,body,n,make_questions,seed):
     print('sealed',name,n,flush=True)
     for i,(q,refs) in enumerate(make_questions(body,seed)):
         order = list(methods)
-        order = order[i%3:]+order[:i%3]
+        order = order[i%4:]+order[:i%4]
         for label in order:
             index,setup = methods[label]
             baseline = torch.cuda.memory_allocated()
             torch.cuda.reset_peak_memory_stats()
             start = clock()
             cache = branch(frozen)
-            ids = index.retrieve(model,q,depth=2) if label=='expand' else index.retrieve(model,q)
+            ids = index.retrieve(model,q,depth=2) if label in ('expand','ExactPages') else index.retrieve(model,q)
             read = clock()
             feed(model,cache,ids)
             answer = model.generate(cache,model.ids('\n'+q+'<turn|>\n<|turn>model\n'),48)
@@ -79,7 +79,7 @@ def trial(model,out,name,body,n,make_questions,seed):
             print(json.dumps(row),file=out,flush=True)
             print(label,i,row['score'],flush=True)
             del cache
-    for label in ('Packed','Index'):
+    for label in ('Packed','Index','ExactPages'):
         methods[label][0].close()
 
 
@@ -90,5 +90,5 @@ if __name__=='__main__':
     model = Gemma(device='cuda')
     model.generate(model.cache(full=True),chat(model),2)
     with open(args.output,'x') as out:
-        for name,generate,ask,seed in [('parcel',ledger,reveal,289831),('links',links,questions,895173)]:
+        for name,generate,ask,seed in [('parcel',ledger,reveal,1856301),('links',links,questions,7540121)]:
             trial(model,out,name,*generate(model,4194304,seed),ask,seed)
