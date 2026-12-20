@@ -1,0 +1,4 @@
+0.04.676.946 I llama_kv_cache:        CPU KV buffer size =     9.00 MiB
+0.04.679.323 I llama_kv_cache:        CPU KV buffer size =    12.00 MiB
+0.04.687.820 I sched_reserve:        CPU compute buffer size =    76.53 MiB
+0.09.412.148 I srv    load_model: context checkpoints enabled, max = 32, min spacing = 8192

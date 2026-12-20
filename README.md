@@ -1,6 +1,10 @@
 # Semantic Gravity Fields · independent reconstruction
 
-This repository tests a PyTorch reconstruction of [Fixed Memory, Long Context](https://arxiv.org/abs/2612.17084) using Gemma 4 E2B IT. The original implementation is unpublished. Each complete RULER sweep uses 65 hash-matched prompts, five per task. The comparison uses the [author's archived SGF scores](https://www.semgrav.ai/research/fixed-memory-long-context).
+This repository tests a PyTorch reconstruction of [Fixed Memory, Long Context](https://arxiv.org/abs/2612.17084) using Gemma 4 E2B IT. The original implementation is unpublished. Each 8K sweep uses 65 hash-matched prompts, five per task. The comparison uses the [author's archived SGF scores](https://www.semgrav.ai/research/fixed-memory-long-context).
+
+## Million-token experiments
+
+See [the 1M, 2M and 4M study](MILLION.md) for hash-matched RULER results, separate essay variants, disk retrieval, actual llama.cpp buffer sizes and sparse-KV comparisons. The long runs test prefill reduction using retrieval. The field ablations below test a separate mechanism.
 
 ## Shortcut-free comparison, 8K RULER
 
