@@ -31,6 +31,9 @@ def trials(model, sample, arms):
                 if arm=='boost':
                     f.cfg = replace(f.cfg,replay_bias=math.log(2))
             records = kept if arm=='rank' else ordered
+            if arm=='shared' and records:
+                # Same prefix as joint, without cross-record attention.
+                records = [(s,ordered[0][1]) for s,_ in ordered]
             if arm in ('focus','local'):
                 records = focus(sample.rpartition('\n')[2],ordered)
             if arm=='local':
@@ -76,7 +79,7 @@ if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('--length',type=int,default=4096)
     p.add_argument('--tasks',nargs='+',default=['niah_multivalue','niah_multiquery'])
-    p.add_argument('--arms',nargs='+',choices=['rank','order','joint','boost','focus','local'],
+    p.add_argument('--arms',nargs='+',choices=['rank','order','joint','boost','focus','local','shared'],
                    default=['rank','order','joint','boost'])
     p.add_argument('--output',default='runs/paired.jsonl')
     p.add_argument('--indices',type=int,nargs='+',default=list(range(5)))

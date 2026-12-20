@@ -10,6 +10,7 @@ from field import Config
 from gemma import Gemma
 from orbital import Orbit, rehydrate, identifier_hits, pack, joint
 from reference import ROOT, archive, rows, score
+from titles import passages
 
 
 def statements(text, aligned=True):
@@ -60,7 +61,7 @@ def evaluate(model, prompt, arm, cfg, limit, probe=None):
     peak = 0
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)/'store.sqlite'
-        orbit = Orbit(path) if arm in ('sgf', 'recall', 'grouped','linked') else None
+        orbit = Orbit(path) if arm in ('sgf', 'recall', 'grouped','linked','titles') else None
         units = spans(body+sep,encoded.offsets,len(head)) if orbit else iter(())
         pending = next(units, None)
         for start in range(0, len(prefix), cfg.bridge):
@@ -84,8 +85,11 @@ def evaluate(model, prompt, arm, cfg, limit, probe=None):
             orbit.close()
             if probe is not None:
                 return probe(model, cache, system, selected, tail, limit)
-            filtered = identifier_hits(question,selected) if arm=='linked' else []
-            if filtered:
+            filtered = identifier_hits(question,selected) if arm in ('linked','titles') else []
+            articles = passages(body,question,model,cfg.recall) if arm=='titles' else []
+            if articles:
+                selected = joint(model,cache,system,articles)
+            elif filtered:
                 kept = pack(model,filtered,cfg.recall)
                 kept.sort(key=lambda pair: body.find(pair[0]))
                 selected = joint(model,cache,system,kept)
@@ -101,7 +105,7 @@ def evaluate(model, prompt, arm, cfg, limit, probe=None):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
-    p.add_argument('--arms', nargs='+', default=['sgf'], choices=['sgf','field','stream','full','recall','grouped','linked'])
+    p.add_argument('--arms', nargs='+', default=['sgf'], choices=['sgf','field','stream','full','recall','grouped','linked','titles'])
     p.add_argument('--length', type=int, default=4096)
     p.add_argument('--task', default='niah_single_1')
     p.add_argument('--indices', nargs='+', type=int, default=[0])
