@@ -43,7 +43,7 @@ def spans(text, offsets, start):
         yield unit, start+first, start+end
 
 
-def evaluate(model, prompt, arm, cfg, limit):
+def evaluate(model, prompt, arm, cfg, limit, probe=None):
     with archive() as z:
         instruction = json.loads(z.read(ROOT+'system_prompts.json'))['ruler_and_deep4y']['text']
     system = model.ids('<bos><|turn>system\n' + instruction + '<turn|>\n')
@@ -82,6 +82,8 @@ def evaluate(model, prompt, arm, cfg, limit):
                 raise ValueError('Incomplete document ingestion')
             selected = orbit.pick(question, len(prefix)-len(cache[4].exact)+cfg.anchor)
             orbit.close()
+            if probe is not None:
+                return probe(model, cache, system, selected, tail, limit)
             selected = rehydrate(model, cache, system, selected, grouped=arm=='grouped')
         peak = max(peak, sum(f.nbytes() for f in cache))
         answer = model.generate(cache, tail, limit)

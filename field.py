@@ -14,6 +14,7 @@ class Config:
     recall: int = 128
     mass_bias: float = 0.5
     protection: float = 0.02
+    replay_bias: float = 0.
 
     def __post_init__(self):
         if min(self.anchor, self.recall, self.wells) < 0 or min(self.window, self.bridge) < 1:
@@ -106,6 +107,7 @@ class Field:
         data = torch.cat((self.exact[:a], self.gist, self.pool, self.exact[a:], kv))
         bias = torch.zeros(size, len(data), device=device)
         bias[:, a:a+len(g)] = c.mass_bias * self.mass.log()
+        bias[:, a+len(g):a+len(g)+len(self.pool)] = c.replay_bias
         delta = query[:, None] - p
         bias.masked_fill_(delta < 0, -torch.inf)
         if local:
