@@ -1,0 +1,175 @@
+{
+  "length": 4096,
+  "arm": "linked",
+  "columns": [
+    "observed",
+    "published",
+    "difference"
+  ],
+  "means": [
+    87.308,
+    91.359,
+    -4.051
+  ],
+  "ci95": [
+    [
+      83.487,
+      87.872,
+      -8.821
+    ],
+    [
+      91.308,
+      94.718,
+      0.872
+    ]
+  ],
+  "by_task": {
+    "niah_single_1": [
+      100.0,
+      100.0,
+      0.0
+    ],
+    "niah_single_2": [
+      100.0,
+      100.0,
+      0.0
+    ],
+    "niah_single_3": [
+      100.0,
+      100.0,
+      0.0
+    ],
+    "niah_multikey_1": [
+      100.0,
+      100.0,
+      0.0
+    ],
+    "niah_multikey_2": [
+      100.0,
+      100.0,
+      0.0
+    ],
+    "niah_multikey_3": [
+      100.0,
+      100.0,
+      0.0
+    ],
+    "niah_multivalue": [
+      100.0,
+      100.0,
+      0.0
+    ],
+    "niah_multiquery": [
+      95.0,
+      95.0,
+      0.0
+    ],
+    "vt": [
+      28.0,
+      36.0,
+      -8.0
+    ],
+    "cwe": [
+      92.0,
+      70.0,
+      22.0
+    ],
+    "fwe": [
+      80.0,
+      86.667,
+      -6.667
+    ],
+    "qa_1": [
+      100.0,
+      100.0,
+      0.0
+    ],
+    "qa_2": [
+      40.0,
+      100.0,
+      -60.0
+    ]
+  },
+  "seconds": 351.0,
+  "max_sampled_tensor_bytes": 12776553,
+  "misses": [
+    {
+      "task": "niah_multiquery",
+      "index": 2,
+      "score": 0.75,
+      "delivery": 0.75
+    },
+    {
+      "task": "vt",
+      "index": 0,
+      "score": 0.2,
+      "delivery": 1
+    },
+    {
+      "task": "vt",
+      "index": 1,
+      "score": 0.2,
+      "delivery": 1
+    },
+    {
+      "task": "vt",
+      "index": 2,
+      "score": 0.2,
+      "delivery": 1
+    },
+    {
+      "task": "vt",
+      "index": 3,
+      "score": 0.4,
+      "delivery": 0.8
+    },
+    {
+      "task": "vt",
+      "index": 4,
+      "score": 0.4,
+      "delivery": 0.8
+    },
+    {
+      "task": "cwe",
+      "index": 0,
+      "score": 0.9,
+      "delivery": 1
+    },
+    {
+      "task": "cwe",
+      "index": 2,
+      "score": 0.7,
+      "delivery": 1
+    },
+    {
+      "task": "fwe",
+      "index": 2,
+      "score": 0.3333333333333333,
+      "delivery": 1
+    },
+    {
+      "task": "fwe",
+      "index": 3,
+      "score": 0.6666666666666666,
+      "delivery": 1
+    },
+    {
+      "task": "qa_2",
+      "index": 0,
+      "score": 0.0,
+      "delivery": 0.0
+    },
+    {
+      "task": "qa_2",
+      "index": 1,
+      "score": 0.0,
+      "delivery": 0.0
+    },
+    {
+      "task": "qa_2",
+      "index": 4,
+      "score": 0.0,
+      "delivery": 0.0
+    }
+  ]
+}

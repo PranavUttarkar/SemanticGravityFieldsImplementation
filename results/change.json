@@ -1,0 +1,41 @@
+{
+  "samples": 65,
+  "mean_change_pp": 9.615,
+  "ci95_pp": [
+    4.231,
+    15.385
+  ],
+  "changed_tasks": {
+    "niah_multikey_1": 20.0,
+    "niah_multiquery": 50.0,
+    "niah_multivalue": 55.0,
+    "niah_single_3": 40.0,
+    "qa_2": -40.0
+  },
+  "improved": 13,
+  "regressed": 2,
+  "numeric_check": {
+    "before": {
+      "samples": 10,
+      "exact_numeric_sets": 0,
+      "extra_seven_digit_values": 1,
+      "samples_with_extras": [
+        [
+          "niah_multiquery",
+          4
+        ]
+      ]
+    },
+    "after": {
+      "samples": 10,
+      "exact_numeric_sets": 8,
+      "extra_seven_digit_values": 1,
+      "samples_with_extras": [
+        [
+          "niah_multivalue",
+          1
+        ]
+      ]
+    }
+  }
+}

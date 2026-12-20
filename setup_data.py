@@ -58,9 +58,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--qa', action='store_true')
     parser.add_argument('--essays', action='store_true')
+    parser.add_argument('--reference-only', action='store_true',help='Skip model, generator and data downloads')
     args = parser.parse_args()
     download('https://www.semgrav.ai/research/SGF_Fixed_Memory_Long_Context.zip', '.models/ref.zip')
     archive().close()
+    if args.reference_only:
+        raise SystemExit(0)
     if not Path('.models/RULER').exists():
         subprocess.run(['git','clone','https://github.com/NVIDIA/RULER.git','.models/RULER'], check=True)
         subprocess.run(['git','-C','.models/RULER','checkout',RULER], check=True)
