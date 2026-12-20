@@ -24,7 +24,8 @@ class Gemma:
         self.tok = Tokenizer.from_file(str(Path(path)/'tokenizer.json'))
         with safe_open(str(Path(path)/'model.safetensors'), framework='pt') as file:
             prefix = 'model.language_model.'
-            self.w = {k[len(prefix):]: file.get_tensor(k).to(device)
+            dtype = torch.float16 if str(device).startswith('cuda') and not torch.cuda.is_bf16_supported() else torch.bfloat16
+            self.w = {k[len(prefix):]: file.get_tensor(k).to(device=device, dtype=dtype)
                       for k in file.keys() if k.startswith(prefix)}
         self.freq = {256: 10000. ** (-torch.arange(128, device=device)/128),
                      512: F.pad(1e6 ** (-torch.arange(64, device=device)/256), (0, 192))}
@@ -66,13 +67,13 @@ class Gemma:
             if i < 15:
                 k = norm(F.linear(h, weight('self_attn.k_proj')), weight('self_attn.k_norm'))
                 v = norm(F.linear(h, weight('self_attn.v_proj')))
-                data, p, positions, mask = cache[i].read(torch.stack((k, v), 1), keep)
+                data, p, positions, mask = cache[i].read(torch.stack((k, v), 1), keep, q, self.freq[d])
                 keys = rotate(data[:, 0], p, self.freq[d])
                 shared[d] = keys, data[:, 1], positions, mask
             keys, values, positions, mask = shared[d]
             q = rotate(q, positions, self.freq[d])
             y = F.scaled_dot_product_attention(q[None], keys[None,None].expand(1,8,-1,-1),
-                    values[None,None].expand(1,8,-1,-1), attn_mask=mask, scale=1.)
+                    values[None,None].expand(1,8,-1,-1), attn_mask=mask.to(q.dtype), scale=1.)
             y = y[0].transpose(0, 1).reshape(len(ids), -1)
             x = x + norm(F.linear(y, weight('self_attn.o_proj')), weight('post_attention_layernorm'))
             h = norm(x, weight('pre_feedforward_layernorm'))

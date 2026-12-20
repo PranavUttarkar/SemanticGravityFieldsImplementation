@@ -70,7 +70,8 @@ class Field:
         cost.fill_diagonal_(torch.inf)
         best, partner = cost.min(1)
         used, pairs = set(), []
-        for i, j in zip(best.argsort().tolist(), partner[best.argsort()].tolist()):
+        order = best.argsort()
+        for i, j in zip(order.tolist(), partner[order].tolist()):
             if i not in used and j not in used:
                 pairs.append((i, j))
                 used.update((i, j))
@@ -88,7 +89,7 @@ class Field:
         self.gist, self.pos, self.mass, self.usage = (
             t[live] for t in (self.gist, self.pos, self.mass, self.usage))
 
-    def read(self, kv, keep):
+    def read(self, kv, keep, queries=None, freq=None):
         c, L, size = self.cfg, self.length, len(kv)
         device = kv.device
         a = min(c.anchor, L)
@@ -109,6 +110,12 @@ class Field:
         bias.masked_fill_(delta < 0, -torch.inf)
         if local:
             bias.masked_fill_(delta >= 512, -torch.inf)
+        if len(g) and queries is not None and c.protection:
+            # Sample the final query from each block before changing well IDs.
+            keys = rotate(data[:, 0], p, freq)
+            q = rotate(queries[:, -1:], query[-1:], freq)[:, 0]
+            prob = (q.float() @ keys.float().T + bias[-1]).softmax(-1)
+            self.usage = 0.9*self.usage + 0.1*prob[:, a:a+len(g)].mean(0)
         self.length += size
         self.exact = torch.cat((self.exact, kv))
         self.keep = torch.cat((self.keep, keep))

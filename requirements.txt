@@ -7,3 +7,4 @@ tenacity
 tqdm
 nltk
 pyyaml
+scipy

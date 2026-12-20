@@ -1,4 +1,8 @@
-"""Run the upstream noise generator with a fast tokenizer adapter on Windows."""
+"""Run an upstream RULER generator with a fast tokenizer adapter."""
+import yaml
+import hashlib
+import json
+from reference import rows
 import argparse
 import runpy
 import sys
@@ -7,6 +11,7 @@ from tokenizers import Tokenizer
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--length', type=int, default=4096)
+parser.add_argument('--task', default='niah_single_1')
 parser.add_argument('--samples', type=int, default=5)
 args = parser.parse_args()
 base = Path('.models/RULER/scripts/data').resolve()
@@ -21,10 +26,21 @@ class Fast:
         return self.backend.encode(text, add_special_tokens=False).ids
 
 tokenizer.select_tokenizer = lambda *args: Fast()
-task = TASKS['niah']
-sys.argv = ['niah.py', '--save_dir', 'runs/' + str(args.length),
-            '--save_name', 'niah_single_1', '--tokenizer_path', 'gemma',
-            '--tokenizer_type', 'hf', '--type_haystack', 'noise',
-            '--max_seq_length', str(args.length), '--tokens_to_generate', '128',
+spec = yaml.safe_load((base.parent/'synthetic.yaml').read_text())[args.task]
+task = TASKS[spec['task']]
+script = base / 'synthetic' / (spec['task']+'.py')
+sys.argv = [str(script), '--save_dir', 'runs/' + str(args.length),
+            '--save_name', args.task, '--tokenizer_path', 'gemma',
+            '--tokenizer_type', 'hf',
+            '--max_seq_length', str(args.length), '--tokens_to_generate', str(task['tokens_to_generate']),
             '--num_samples', str(args.samples), '--template', task['template'] + task['answer_prefix']]
-runpy.run_path(str(base / 'synthetic/niah.py'), run_name='__main__')
+for key, value in spec['args'].items():
+    sys.argv.extend(['--'+key, str(value)])
+runpy.run_path(str(script), run_name='__main__')
+known = {r['index']:r for r in rows() if r['task']==args.task and r['length']==args.length}
+with open(f'runs/{args.length}/{args.task}/validation.jsonl', encoding='utf8') as f:
+    for line in f:
+        sample = json.loads(line)
+        r = known[sample['index']]
+        print(args.task, sample['index'], hashlib.sha256(sample['input'].encode()).hexdigest()
+              == r['input_sha256'], sample['outputs']==r['reference'])

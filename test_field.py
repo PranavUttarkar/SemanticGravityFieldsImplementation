@@ -54,3 +54,18 @@ class Tests(unittest.TestCase):
         o.write('Alder gate 10',90)
         self.assertEqual(o.pick('alder permit?',50),[('Alder permit 543','')])
         o.close()
+
+    def test_summary_and_links(self):
+        o = Orbit(':memory:')
+        for pos, line in enumerate(['VAR AB = 71234', 'VAR BC = VAR AB',
+                                    'VAR CD = VAR BC', 'blue blue blue blue blue blue']):
+            o.write(line, pos)
+        self.assertEqual(len(o.pick('assigned 71234?', 1)), 2)
+        self.assertIn('order: blue,', o.pick('most frequent words?',3)[0][0])
+        o.close()
+
+    def test_read_protection(self):
+        for _ in range(8):
+            self.f.read(torch.randn(3,2,8), torch.ones(3,dtype=torch.bool),
+                        torch.randn(2,3,8), torch.ones(4))
+        self.assertGreater(self.f.usage.sum(), 0)

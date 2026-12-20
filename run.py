@@ -29,7 +29,7 @@ def evaluate(model, prompt, arm, cfg, limit):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)/'store.sqlite'
         orbit = Orbit(path) if arm in ('sgf', 'recall') else None
-        statements = re.finditer(r'[^\n]+\n?', body + sep)
+        statements = re.finditer(r'[^\n]{1,192}(?=\s|$)\s*|\n+|[^\n]{1,192}', body + sep)
         pending = next(statements, None)
         consumed = len(head)
         for start in range(0, len(prefix), cfg.bridge):
@@ -51,13 +51,13 @@ def evaluate(model, prompt, arm, cfg, limit):
         if orbit:
             selected = orbit.pick(question, len(prefix)-len(cache[4].exact)+cfg.anchor)
             orbit.close()
-            rehydrate(model, cache, system, selected)
+            selected = rehydrate(model, cache, system, selected)
         peak = max(peak, sum(f.nbytes() for f in cache))
         answer = model.generate(cache, tail, limit)
         return dict(answer=answer, prompt_tokens=len(prefix)+len(tail),
                     cache_bytes_sampled=max(peak, sum(f.nbytes() for f in cache)),
                     disk_bytes=path.stat().st_size if orbit else 0,
-                    recall_tokens=len(cache[4].pool), selected=[s for s, _ in selected])
+                    recall_tokens=len(cache[4].pool), selected=selected)
 
 
 if __name__ == '__main__':

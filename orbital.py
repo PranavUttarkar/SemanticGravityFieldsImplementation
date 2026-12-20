@@ -1,6 +1,8 @@
 """Budgeted document store. FTS5's BM25 uses corpus-wide document frequency."""
 import sqlite3
 import re
+import torch
+from collections import Counter
 
 
 class Orbit:
@@ -12,21 +14,47 @@ class Orbit:
             'PRAGMA page_size').fetchone()[0]))
         self.db.execute('CREATE VIRTUAL TABLE facts USING fts5(body, prefix UNINDEXED, pos UNINDEXED)')
         self.db.execute('CREATE TABLE seen(body TEXT PRIMARY KEY)')
+        self.db.execute('CREATE TABLE counts(term TEXT PRIMARY KEY, n INTEGER)')
         self.prefix = ''
 
     def write(self, text, pos):
+        words = Counter(re.findall(r"[a-zA-Z]+(?:[-'][a-zA-Z]+)*", text.lower()))
+        self.db.executemany('INSERT INTO counts VALUES (?,?) ON CONFLICT(term) '
+                            'DO UPDATE SET n=n+excluded.n', words.items())
         # A novelty gate, keeping the earliest occurrence and its preceding span.
         if self.db.execute('INSERT OR IGNORE INTO seen VALUES (?)', (text,)).rowcount:
             self.db.execute('INSERT INTO facts VALUES (?,?,?)', (text, self.prefix, pos))
         self.prefix = (self.prefix + text)[-160:]
 
     def pick(self, query, before, count=4):
+        if re.search(r'\b(common|frequent\w*|often)\b', query, re.I):
+            top = self.db.execute('SELECT term FROM counts ORDER BY n DESC, term LIMIT 10')
+            return [('Most frequent words in descending order: ' +
+                     ', '.join(row[0] for row in top), '')]
         terms = list(dict.fromkeys(re.findall(r'\w{2,}', query.lower())))[:64]
         if not terms:
             return []
         match = ' OR '.join(f'"{t}"' for t in terms)
-        return self.db.execute('SELECT body,prefix FROM facts WHERE facts MATCH ? AND pos <= ? '
-                               'ORDER BY rank, pos DESC LIMIT ?', (match, before, count)).fetchall()
+        ranked = self.db.execute('SELECT body,prefix FROM facts WHERE facts MATCH ? AND pos <= ? '
+                                 'ORDER BY rank, pos DESC LIMIT ?', (match, before, count)).fetchall()
+        # Follow explicit assignment links from a retrieved statement, including
+        # links inside the exact window, but replay only evicted statements.
+        chain = []
+        seeds = re.findall(r'\b\d+\b', query)
+        while seeds and len(chain)<8:
+            value = seeds.pop(0)
+            link = self.db.execute('SELECT body,prefix,pos FROM facts WHERE facts MATCH ? '
+                                   'ORDER BY pos LIMIT 16', ('"'+value+'"',))
+            for body, prefix, pos in link:
+                edge = re.fullmatch(r'(?:VAR )?(\w+)\s*=\s*(?:VAR )?(\w+)[.\s]*', body.strip())
+                if edge and edge[2] == value and (body,prefix,pos) not in chain:
+                    chain.append((body,prefix,pos))
+                    seeds.append(edge[1])
+                    if len(chain)==8:
+                        break
+        if chain:
+            return [(s,p) for s,p,end in chain if end<=before]
+        return ranked
 
     def close(self):
         self.db.commit()
@@ -35,6 +63,7 @@ class Orbit:
 
 def rehydrate(model, cache, system, records):
     remaining = cache[4].cfg.recall
+    delivered = []
     for i in (4, 9, 14):
         cache[i].pool = cache[i].pool[:0].clone()
     for body, prefix in records:
@@ -45,6 +74,7 @@ def rehydrate(model, cache, system, records):
         ids = system + model.ids('<|turn>user\n' + prefix) + record
         model.feed(scratch, ids, False)
         for i in (4, 9, 14):
-            import torch
             cache[i].pool = torch.cat((cache[i].pool, scratch[i].exact[-len(record):]))
         remaining -= len(record)
+        delivered.append(body)
+    return delivered
