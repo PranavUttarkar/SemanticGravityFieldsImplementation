@@ -1,0 +1,5 @@
+0.04.043.526 I llama_kv_cache:        CPU KV buffer size =     6.00 MiB
+0.04.045.314 I llama_kv_cache:        CPU KV buffer size =     9.00 MiB
+0.04.055.082 I sched_reserve:        CPU compute buffer size =    18.95 MiB
+0.11.889.365 I srv    load_model: prompt cache is disabled - use `--cache-ram N` to enable it
+0.11.889.374 I srv    load_model: context checkpoints disabled
