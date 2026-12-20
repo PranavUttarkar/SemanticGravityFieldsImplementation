@@ -9,7 +9,7 @@ import time
 import torch
 from gemma import Gemma
 from field import Config
-from orbital import rehydrate
+from orbital import rehydrate, focus
 from reference import rows, score
 from run import evaluate
 
@@ -40,7 +40,7 @@ def joint(model, cache, system, records):
 def trials(model, sample, arms):
     def probe(model,cache,system,candidates,tail,limit):
         kept = pack(model,candidates,cache[4].cfg.recall)
-        ordered = sorted(kept,key=lambda pair:sample.index(pair[0]))
+        ordered = sorted(kept,key=lambda pair:sample.find(pair[0]))
         outcomes = []
         for arm in arms:
             start = time.monotonic()
@@ -54,26 +54,52 @@ def trials(model, sample, arms):
                 if arm=='boost':
                     f.cfg = replace(f.cfg,replay_bias=math.log(2))
             records = kept if arm=='rank' else ordered
-            if arm=='joint':
+            if arm in ('focus','local'):
+                records = focus(sample.rpartition('\n')[2],ordered)
+            if arm=='local':
+                # Counterfactual only. Replace part of the local ring with
+                # reconstructed evidence while retaining the most recent 128.
+                replay_local(model,state,system,records)
+            elif arm=='joint':
                 joint(model,state,system,records)
             else:
                 rehydrate(model,state,system,records)
-            expected = sum(len(model.ids(s)) for s,_ in kept)
+            expected = sum(len(model.ids(s)) for s,_ in records)
             if len(state[4].pool)!=expected:
                 raise RuntimeError('Unequal replay budgets')
             answer = model.generate(state,tail,limit)
             outcomes.append(dict(arm=arm,answer=answer,recall_tokens=expected,
-                                 offsets=[sample.index(s) for s,_ in records],
+                                 offsets=[sample.find(s) for s,_ in records],
                                  replay_decode_s=round(time.monotonic()-start,3)))
         return outcomes
     return evaluate(model,sample,'sgf',Config(),128,probe=probe)
+
+
+def replay_local(model, state, system, records):
+    pools = [[] for _ in state]
+    for s,p in records:
+        ids = model.ids(s)
+        scratch = model.cache(full=True)
+        model.feed(scratch,system+model.ids('<|turn>user\n'+p)+ids,False)
+        for i,f in enumerate(scratch):
+            pools[i].append(f.exact[-len(ids):].clone())
+    if not records:
+        return
+    for i,f in enumerate(state):
+        pool = torch.cat(pools[i])
+        if f.mode=='local':
+            n = len(f.exact)
+            if n >= 128+len(pool):
+                f.exact = torch.cat((f.exact[len(pool):-128],pool,f.exact[-128:]))
+        else:
+            f.pool = pool
 
 
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('--length',type=int,default=4096)
     p.add_argument('--tasks',nargs='+',default=['niah_multivalue','niah_multiquery'])
-    p.add_argument('--arms',nargs='+',choices=['rank','order','joint','boost'],
+    p.add_argument('--arms',nargs='+',choices=['rank','order','joint','boost','focus','local'],
                    default=['rank','order','joint','boost'])
     p.add_argument('--output',default='runs/paired.jsonl')
     p.add_argument('--indices',type=int,nargs='+',default=list(range(5)))

@@ -1,7 +1,7 @@
 import unittest
 import torch
 from field import Field, Config, rotate, frame
-from orbital import Orbit
+from orbital import Orbit, focus
 
 
 class Tests(unittest.TestCase):
@@ -54,6 +54,12 @@ class Tests(unittest.TestCase):
         o.write('Alder gate 10',90)
         self.assertEqual(o.pick('alder permit?',50),[('Alder permit 543','')])
         o.close()
+
+    def test_focus(self):
+        records = [('A-77 is 45',''),('A-77 is 32',''),('A-7 is 15',''),('x-1 is 10','')]
+        self.assertEqual(focus('a-77 and X-1?',records),records[:2]+records[3:])
+        self.assertEqual(focus('unknown-id?',records),records)
+        self.assertEqual(focus('price?',records),records)
 
     def test_summary_and_links(self):
         o = Orbit(':memory:')

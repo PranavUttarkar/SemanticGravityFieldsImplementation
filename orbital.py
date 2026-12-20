@@ -5,6 +5,20 @@ import torch
 from collections import Counter
 
 
+def focus(query, records):
+    """Prefer intact compound identifiers over partial vocabulary overlap.
+
+    Match the union of requested identifiers, so evidence for one cannot
+    suppress a second lookup. Unstructured prompts retain the BM25 shortlist.
+    """
+    pattern = r'(?<!\w)[\w]+(?:-[\w]+)+(?!\w)'
+    keys = set(re.findall(pattern, query.casefold()))
+    if not keys:
+        return records
+    hits = [(s,p) for s,p in records if keys.intersection(re.findall(pattern,s.casefold()))]
+    return hits or records
+
+
 class Orbit:
     def __init__(self, path, budget=128*1024*1024):
         self.db = sqlite3.connect(path)
