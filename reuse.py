@@ -63,7 +63,7 @@ class Document:
                 raise ValueError(method)
         self.db=retrieve(model,body,enc.offsets,self.length-self.recent)
 
-    def prepare(self,question):
+    def prepare(self,question,choose=shortlist):
         # Field.read rebinds exact/keep tensors. A field's mutable centroid
         # tensors require private copies for a new independent question.
         branch=[copy.copy(f) for f in self.base]
@@ -73,7 +73,7 @@ class Document:
                     setattr(f,name,getattr(f,name).clone())
         records=[]
         if self.db is not None:
-            records=shortlist(self.db,question,self.model,128)
+            records=choose(self.db,question,self.model,128)
             ids=[i for t,_ in records for i in self.model.ids(t)]
             if self.method=='field':
                 from orbital import joint
