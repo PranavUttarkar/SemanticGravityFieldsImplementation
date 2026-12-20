@@ -1,0 +1,56 @@
+{
+  "n": 6,
+  "columns": [
+    "retrieval",
+    "field",
+    "delta_pp"
+  ],
+  "means": [
+    50.0,
+    50.0,
+    0.0
+  ],
+  "wins": 0,
+  "losses": 0,
+  "ties": 6,
+  "ci95": null,
+  "per_task": {
+    "65536/aggregate": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "65536/lookup": [
+      100.0,
+      100.0,
+      0.0
+    ],
+    "65536/update": [
+      100.0,
+      100.0,
+      0.0
+    ],
+    "131072/aggregate": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "131072/lookup": [
+      100.0,
+      100.0,
+      0.0
+    ]
+  },
+  "costs": [
+    {
+      "wells": 0,
+      "seconds": 280.85,
+      "peak_sampled_bytes": 9887310
+    },
+    {
+      "wells": 384,
+      "seconds": 314.61,
+      "peak_sampled_bytes": 12260430
+    }
+  ]
+}

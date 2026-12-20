@@ -57,6 +57,8 @@ class Document:
             self.recent=min(320,self.length)
             if method=='prefix':
                 feed(model,self.base,head+preview(enc.ids))
+            elif method=='tail':
+                feed(model,self.base,head+enc.ids[-self.recent:])
             elif method=='rag':
                 self.tail=enc.ids[-self.recent:]
             else:
@@ -121,7 +123,7 @@ def benchmark(model,head,out):
     del warm
     for length in (8192,32768):
         body,questions=workload(model.tok,length)
-        for method in ('full','field','prefix','rag'):
+        for method in ('full','field','prefix','rag','tail'):
             start=clock()
             doc=Document(model,head,body,method)
             setup=clock()-start
