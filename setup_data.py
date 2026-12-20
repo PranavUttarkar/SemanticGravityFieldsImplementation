@@ -21,17 +21,9 @@ def download(url, dest):
 
 def essays():
     import nltk
-    if not Path('.models/essays').exists():
-        subprocess.run(['git','clone','https://github.com/gkamradt/LLMTest_NeedleInAHaystack.git',
-                        '.models/essays'], check=True)
-        subprocess.run(['git','-C','.models/essays','checkout','021385d68d3202e37893e9d3cd29011c569abe30'], check=True)
     if not Path('.models/nltk/tokenizers/punkt_tab').exists():
         nltk.download('punkt_tab', download_dir='.models/nltk', raise_on_error=True)
     dest = Path('.models/RULER/scripts/data/synthetic/json')
-    urls = (dest/'PaulGrahamEssays_URLs.txt').read_text().splitlines()
-    names = sorted(u.split('/')[-1] for u in urls if 'github.com' in u)
-    folder = Path('.models/essays/needlehaystack/PaulGrahamEssays')
-    text = ''.join((folder/name).read_text(encoding='utf8') for name in names)
     pinned = '.models/PaulGrahamEssays.full.json'
     download('https://github.com/Prefrontal-AI/latent-sparse-attention/releases/download/'
              'ruler-sources-v1/PaulGrahamEssays.json', pinned)
@@ -39,10 +31,27 @@ def essays():
     if hashlib.sha256(raw).hexdigest()!='58e352531a80cef2d22c205dbebfbfd64a8afe55a32434de845f200718756c65':
         raise ValueError('Unexpected essay archive')
     full = json.loads(raw)['text']
-    if not full.startswith(text):
-        raise ValueError('Unexpected repository essay prefix')
-    # SemGrav hashes match the web portion of RULER's composite corpus.
-    (dest/'PaulGrahamEssays.json').write_text(json.dumps({'text':full[len(text):]}), encoding='utf8')
+    # First 643830 characters are the 49 sorted *.txt essays concatenated
+    # from gkamradt/LLMTest_NeedleInAHaystack @ 021385d. Keep the HTML set.
+    target = dest/'PaulGrahamEssays.json'
+    content = json.dumps({'text':full[643830:]})
+    if target.exists() and target.read_text(encoding='utf8')!=content:
+        raise ValueError('Existing essay data differs. Use a fresh checkout.')
+    target.write_text(content, encoding='utf8')
+
+
+def ensure_words():
+    rel = 'scripts/data/synthetic/json/english_words.json'
+    dest = Path('.models/RULER')/rel
+    sha = 'affcd6d45fdf3cc843d585c99c97ad615094e760e6c4756b654bab6c73bc2eca'
+    if dest.read_bytes().startswith(b'version https://git-lfs.github.com/'):
+        source = Path('.models/words.json')
+        download(f'https://media.githubusercontent.com/media/NVIDIA/RULER/{RULER}/{rel}', source)
+        if hashlib.sha256(source.read_bytes()).hexdigest()!=sha:
+            raise ValueError('Unexpected Git LFS payload')
+        dest.write_bytes(source.read_bytes())
+    if hashlib.sha256(dest.read_bytes()).hexdigest()!=sha:
+        raise ValueError('Unexpected word list')
 
 
 if __name__ == '__main__':
@@ -55,8 +64,7 @@ if __name__ == '__main__':
     if not Path('.models/RULER').exists():
         subprocess.run(['git','clone','https://github.com/NVIDIA/RULER.git','.models/RULER'], check=True)
         subprocess.run(['git','-C','.models/RULER','checkout',RULER], check=True)
-    for f in ['tokenizer.json','model.safetensors','config.json']:
-        download(f'https://huggingface.co/google/gemma-4-E2B-it/resolve/{REV}/{f}', '.models/gemma/'+f)
+    ensure_words()
     if args.essays:
         essays()
     if args.qa:
@@ -64,3 +72,5 @@ if __name__ == '__main__':
         download('https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v2.0.json', dest+'squad.json')
         download('https://huggingface.co/datasets/namlh2004/hotpotqa/resolve/7e54db4656209750ff487f6fdf8e39a66dba136b/hotpot_dev_distractor_v1.json',
                  dest+'hotpotqa.json')
+    for f in ['tokenizer.json','config.json','model.safetensors']:
+        download(f'https://huggingface.co/google/gemma-4-E2B-it/resolve/{REV}/{f}', '.models/gemma/'+f)
