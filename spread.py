@@ -1,8 +1,6 @@
 """Query-local temporal diversification of close lexical ties. No generated summaries."""
 import json
 import re
-import time
-from collections import defaultdict
 import torch
 from clean import novel,digest,metric,shortlist
 from gemma import Gemma

@@ -27,6 +27,29 @@ class Model:
 
 
 class Reuse(unittest.TestCase):
+    def test_range_budget(self):
+        from windows import windows
+        import random
+        rng=random.Random(773)
+        for n in [30,768,769,8192,131072]:
+            for budget in [768,1536]:
+                for count in range(9):
+                    anchors=rng.choices(range(n),k=count)
+                    ranges=windows(n,anchors,budget)
+                    chosen=[i for a,b in ranges for i in range(a,b)]
+                    self.assertLessEqual(len(chosen),budget)
+                    self.assertEqual(chosen,sorted(set(chosen)))
+                    self.assertTrue(set(anchors+[n-1])<=set(chosen))
+
+    def test_tail_cache(self):
+        model=Model()
+        doc=Document(model,[3],'Oak Lodge\n'+'Filler.\n'*80,'tail')
+        self.addCleanup(doc.close)
+        self.assertEqual(doc.base[0].length,321)
+        branch,_,_=doc.prepare('Oak')
+        self.assertEqual(branch[0].length,331)
+        self.assertEqual(doc.base[0].length,321)
+
     def test_preview(self):
         for n in (40,512,513,16384,131072):
             ids=list(range(n))

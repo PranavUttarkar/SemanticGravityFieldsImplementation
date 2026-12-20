@@ -1,10 +1,9 @@
 """Query-time span union. Expand verbatim evidence in the source tokenizer's frame."""
 import argparse
-from bisect import bisect_left
 import json
 import torch
 
-from clean import cases,digest,metric,retrieve,shortlist
+from clean import cases,digest,metric,retrieve
 from neighborhood import expand
 from reuse import chat,clock,feed,size
 from gemma import Gemma

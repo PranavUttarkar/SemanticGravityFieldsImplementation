@@ -158,7 +158,7 @@ def benchmark(model,head,out):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('mode',choices=['bench','prefix'])
+    parser.add_argument('mode',choices=['bench','prefix','tail','diverse'])
     parser.add_argument('output')
     args=parser.parse_args()
     torch.set_num_threads(4)
@@ -171,12 +171,16 @@ if __name__=='__main__':
             for l,t,i,x,refs in cases('8192',model.tok):
                 body,_,q=x.rpartition('\n')
                 start=clock()
-                doc=Document(model,head,body+'\n','prefix')
-                branch,tail,evidence=doc.prepare(q)
+                doc=Document(model,head,body+'\n','prefix' if args.mode=='prefix' else 'tail')
+                if args.mode=='diverse':
+                    from spread import spread
+                    branch,tail,evidence=doc.prepare(q,spread)
+                else:
+                    branch,tail,evidence=doc.prepare(q)
                 n=size(branch)
                 answer=model.generate(branch,tail,128)
                 doc.close()
-                row=dict(mode='prefix',task=t,index=i,length=l,input_sha256=digest(x),
+                row=dict(mode=args.mode,task=t,index=i,length=l,input_sha256=digest(x),
                          evidence=evidence,answer=answer,bytes=n,score=metric(t,answer,refs),
                          seconds=round(clock()-start,3))
                 print(json.dumps(row),file=out,flush=True)
