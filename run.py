@@ -45,7 +45,7 @@ def evaluate(model, prompt, arm, cfg, limit):
                     orbit.write(text, consumed)
                     pending = next(statements, None)
             peak = max(peak, sum(f.nbytes() for f in cache))
-            if start % 512 == 0:
+            if start % 8192 == 0:
                 print(arm, start, peak, flush=True)
         selected = []
         if orbit:
@@ -92,7 +92,8 @@ if __name__ == '__main__':
                               input_sha256=digest, seconds=round(time.monotonic()-start, 2),
                               delivered=score(args.task, ' '.join(records), sample['outputs']),
                               score=score(args.task, result['answer'], sample['outputs']),
-                              device=args.device, limit=args.limit, bias=args.bias)
+                              device=args.device, dtype=str(model.w['norm.weight'].dtype),
+                              limit=args.limit, bias=args.bias)
                 print(result, flush=True)
                 with open(args.output, 'a', encoding='utf8') as out:
                     print(json.dumps(result), file=out)

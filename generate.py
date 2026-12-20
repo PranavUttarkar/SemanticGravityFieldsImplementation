@@ -2,12 +2,15 @@
 import yaml
 import hashlib
 import json
+import random
+import nltk
 from reference import rows
 import argparse
 import runpy
 import sys
 from pathlib import Path
 from tokenizers import Tokenizer
+nltk.data.path.insert(0, str(Path('.models/nltk').resolve()))
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--length', type=int, default=4096)
@@ -25,7 +28,13 @@ class Fast:
     def text_to_tokens(self, text):
         return self.backend.encode(text, add_special_tokens=False).ids
 
-tokenizer.select_tokenizer = lambda *args: Fast()
+def select_fast(*unused):
+    # Empirical alignment with the paper's HF loading path after random.seed.
+    # The native tokenizers backend alone does not advance Python's RNG.
+    random.getrandbits(32)
+    return Fast()
+
+tokenizer.select_tokenizer = select_fast
 spec = yaml.safe_load((base.parent/'synthetic.yaml').read_text())[args.task]
 task = TASKS[spec['task']]
 script = base / 'synthetic' / (spec['task']+'.py')

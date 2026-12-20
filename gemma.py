@@ -24,7 +24,8 @@ class Gemma:
         self.tok = Tokenizer.from_file(str(Path(path)/'tokenizer.json'))
         with safe_open(str(Path(path)/'model.safetensors'), framework='pt') as file:
             prefix = 'model.language_model.'
-            dtype = torch.float16 if str(device).startswith('cuda') and not torch.cuda.is_bf16_supported() else torch.bfloat16
+            legacy_gpu = str(device).startswith('cuda') and torch.cuda.get_device_capability(device)[0] < 8
+            dtype = torch.float16 if legacy_gpu else torch.bfloat16
             self.w = {k[len(prefix):]: file.get_tensor(k).to(device=device, dtype=dtype)
                       for k in file.keys() if k.startswith(prefix)}
         self.freq = {256: 10000. ** (-torch.arange(128, device=device)/128),
