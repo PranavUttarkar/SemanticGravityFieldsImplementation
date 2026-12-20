@@ -12,6 +12,24 @@ from orbital import Orbit, rehydrate
 from reference import ROOT, archive, rows, score
 
 
+def statements(text):
+    # Preserve complete short sentences, including their trailing spaces.
+    # Keep independent list entries together for frequencies and assignments.
+    for line in re.finditer(r'[^\n]*\n|[^\n]+$', text):
+        raw = line.group()
+        if len(raw) <= 192:
+            yield raw
+            continue
+        for sentence in re.finditer(r'.+?(?:[.!?]\s+(?=[A-Z])|\Z)', raw, re.S):
+            unit = sentence.group()
+            while len(unit)>192:
+                cut = unit.rfind(' ',0,192)+1 or 192
+                yield unit[:cut]
+                unit = unit[cut:]
+            if unit:
+                yield unit
+
+
 def evaluate(model, prompt, arm, cfg, limit):
     with archive() as z:
         instruction = json.loads(z.read(ROOT+'system_prompts.json'))['ruler_and_deep4y']['text']
@@ -29,21 +47,21 @@ def evaluate(model, prompt, arm, cfg, limit):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)/'store.sqlite'
         orbit = Orbit(path) if arm in ('sgf', 'recall', 'grouped') else None
-        statements = re.finditer(r'[^\n]{1,192}(?=\s|$)\s*|\n+|[^\n]{1,192}', body + sep)
-        pending = next(statements, None)
+        units = statements(body + sep)
+        pending = next(units, None)
         consumed = len(head)
         for start in range(0, len(prefix), cfg.bridge):
             block = prefix[start:start+cfg.bridge]
             model.feed(cache, block, False)
             if orbit:
                 while pending:
-                    text = pending.group()
+                    text = pending
                     n = len(model.ids(text))
                     if consumed+n > start+len(block) and start+len(block)<len(prefix):
                         break
                     consumed += n
                     orbit.write(text, consumed)
-                    pending = next(statements, None)
+                    pending = next(units, None)
             peak = max(peak, sum(f.nbytes() for f in cache))
             if start % 8192 == 0:
                 print(arm, start, peak, flush=True)

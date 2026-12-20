@@ -1,0 +1,7 @@
+task,arm,samples,scores_by_index,replay_hits_by_index
+niah_single_1,sgf,5,1 1 1 1 1,1 1 1 1 1
+niah_single_1,recall,5,1 1 1 1 1,1 1 1 1 1
+niah_single_1,field,5,0 0 0 0 0,0 0 0 0 0
+niah_single_1,stream,5,0 0 0 0 0,0 0 0 0 0
+niah_single_1,full,5,1 1 1 1 1,0 0 0 0 0
+niah_multikey_3,sgf,5,1 1 1 1 1,1 0 1 1 1
