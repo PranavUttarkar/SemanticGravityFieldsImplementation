@@ -57,3 +57,32 @@ class HybridTests(unittest.TestCase):
         self.assertFalse(recurrence(''))
         text = 'apple water river\n'*600
         self.assertLessEqual(len(recurrence(text)),384)
+
+
+class PackedTests(unittest.TestCase):
+    def test_two_hop_controls(self):
+        from packed import Packed,ExactPages
+        class Stub:
+            ids = staticmethod(list)
+        source = ('The elmville archive refers to redstone.\n'+
+                  'Other entries are irrelevant.\n'*2200+'The redstone depot uses code 238.\n')
+        for cls in (Packed,ExactPages):
+            store = cls(source)
+            try:
+                self.assertNotIn('238',''.join(store.retrieve(Stub,'Where is elmville?',1)))
+                self.assertIn('238',''.join(store.retrieve(Stub,'Where is elmville?',2)))
+            finally:
+                store.close()
+
+    def test_stream_collision_rejection(self):
+        from adaptive import Adaptive
+        class Stub:
+            ids = staticmethod(list)
+        body = 'word list\n'+('apple river cloud '*6000)+'above common question\n'
+        doc = Adaptive(body,robust=True)
+        try:
+            self.assertEqual(doc.sketch,4194304)
+            self.assertEqual(doc.retrieve(Stub,'Question: which terms occur above?'),
+                             list(doc.header+'\n'+doc.view)[:1320])
+        finally:
+            doc.close()

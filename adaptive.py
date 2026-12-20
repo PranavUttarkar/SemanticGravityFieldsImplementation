@@ -42,7 +42,10 @@ class Adaptive:
             for term in terms:
                 if len(term)<4 or term in self.header.lower():
                     continue
-                hits = self.db.db.execute('SELECT rowid FROM doc WHERE doc MATCH ? LIMIT 9',('"'+term+'"',)).fetchall()
+                hits = self.db.db.execute('SELECT body FROM doc WHERE doc MATCH ? LIMIT 9',('"'+term+'"',)).fetchall()
+                # A verbatim copy of the query in a worked example is not evidence.
+                if self.robust:
+                    hits = [row for row in hits if q.casefold() not in row[0].casefold()]
                 if 0<len(hits)<=8:
                     return self.db.retrieve(model,q,768)
             return model.ids(self.header+'\n'+self.view)[:1320]
