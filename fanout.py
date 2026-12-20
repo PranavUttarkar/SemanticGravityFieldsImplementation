@@ -1,5 +1,6 @@
 """Generate questions only after all query-independent memory is frozen."""
 import argparse
+from adaptive import Adaptive
 from recurrence import prepare_stream, recall
 import json
 import random
@@ -41,8 +42,10 @@ def reveal(body,seed):
 
 
 @torch.inference_mode()
-def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False):
+def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,adaptive=False):
     head = chat(model)
+    if adaptive:
+        head = head[:-len(model.ids('<turn|>\n<|turn>user\n'))]+model.ids(' Answer only the final question. Return just the requested answers, with no explanation or repetition of examples.<turn|>\n<|turn>user\n')
     frozen = {}
     if sparse:
         ids = model.ids(body)
@@ -55,8 +58,8 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False):
             frozen[mode] = (cache,clock()-start,len(head)+len(ids))
         del ids
     start = clock()
-    index = Index(body,paragraphs=enhanced and body.count('\n\n')>100)
-    if enhanced:
+    index = Adaptive(body) if adaptive else Index(body,paragraphs=enhanced and body.count('\n\n')>100)
+    if enhanced and not adaptive:
         index.rerank = True
         prepare_stream(index,body)
     base = model.cache(full=True)
@@ -65,7 +68,7 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False):
     start = clock()
     memory,extra = distill(model,head,index)
     built = clock()-start
-    arms = ('spans','sample','hybrid') if enhanced else ('index','hybrid')
+    arms = ('spans','sample','hybrid') if enhanced and not adaptive else ('index','hybrid')
     for method in arms:
         frozen[method] = (base,indexed+(built if method=='hybrid' else 0),
                           len(head)+(extra if method=='hybrid' else 0))
@@ -85,8 +88,8 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False):
             torch.cuda.reset_peak_memory_stats()
             start = clock()
             cache = branch(prefix)
-            evidence = index.retrieve(model,question) if indexed_arm and not enhanced else []
-            if enhanced:
+            evidence = index.retrieve(model,question) if indexed_arm and (adaptive or not enhanced) else []
+            if enhanced and not adaptive:
                 evidence = recall(index,model,question,method)
             feed(model,cache,evidence)
             if method=='hybrid':
@@ -119,6 +122,8 @@ def main():
     parser.add_argument('output')
     parser.add_argument('--ruler',nargs='+')
     parser.add_argument('--seed',type=int,default=462813)
+    parser.add_argument('--adaptive',action='store_true')
+    parser.add_argument('--length',type=int,default=4194304)
     args = parser.parse_args()
     model = Gemma(device='cuda')
     model.generate(model.cache(full=True),chat(model),2)
@@ -133,9 +138,9 @@ def main():
                 run(model,body,n,lambda:reveal(body,args.seed+target),
                     lambda r:write(dict(r,seed=args.seed,source=sha)),target<100000)
         else:
-            official = {(r['task'],r['index']):r for r in rows() if r['length']==4194304}
+            official = {(r['task'],r['index']):r for r in rows() if r['length']==args.length}
             for task in args.ruler:
-                with Path('runs/4194304',task,'validation.jsonl').open(encoding='utf8') as f:
+                with Path('runs',str(args.length),task,'validation.jsonl').open(encoding='utf8') as f:
                     for item in map(json.loads,f):
                         ref = official[task,item['index']]
                         sha = digest(item['input'])
@@ -144,7 +149,7 @@ def main():
                         def report(r):
                             write(dict(r,task=task,index=item['index'],source=sha,
                                        score=score(task,r['answer'],ref['reference'])))
-                        run(model,body,ref['prompt_tokens'],lambda:[(q,ref['reference'])],report,False,128,True)
+                        run(model,body,ref['prompt_tokens'],lambda:[(q,ref['reference'])],report,False,128,True,args.adaptive)
 
 
 if __name__=='__main__':

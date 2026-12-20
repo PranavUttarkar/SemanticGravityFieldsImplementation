@@ -4,9 +4,9 @@ import zlib
 import numpy as np
 
 
-def recurrence(text):
+def recurrence(text,bits=22):
     # One byte per hash slot. Each bit marks presence in a source region.
-    slots = np.zeros(1<<22,np.uint8)
+    slots = np.zeros(1<<bits,np.uint8)
     width = (len(text)+5)//6
     words = re.compile(rb'[a-zA-Z]{3,}')
     raw = text.encode()
