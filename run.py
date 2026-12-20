@@ -44,6 +44,14 @@ def spans(text, offsets, start):
         yield unit, start+first, start+end
 
 
+def blocks(text,model,start):
+    """Restore the initial 192-character baseline for multi-document prose."""
+    for match in re.finditer(r'[^\n]{1,192}(?=\s|$)\s*|\n+|[^\n]{1,192}',text):
+        unit=match.group()
+        start+=len(model.ids(unit))
+        yield unit,start-1,start
+
+
 def evaluate(model, prompt, arm, cfg, limit, probe=None):
     with archive() as z:
         instruction = json.loads(z.read(ROOT+'system_prompts.json'))['ruler_and_deep4y']['text']
@@ -61,8 +69,11 @@ def evaluate(model, prompt, arm, cfg, limit, probe=None):
     peak = 0
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)/'store.sqlite'
-        orbit = Orbit(path) if arm in ('sgf', 'recall', 'grouped','linked','titles') else None
+        orbit = Orbit(path) if arm in ('sgf', 'recall', 'grouped','linked','titles','hybrid') else None
         units = spans(body+sep,encoded.offsets,len(head)) if orbit else iter(())
+        prose = arm=='hybrid' and bool(re.search(r'(?m)^Document \d+:\n',body))
+        if prose:
+            units=blocks(body+sep,model,len(head))
         pending = next(units, None)
         for start in range(0, len(prefix), cfg.bridge):
             block = prefix[start:start+cfg.bridge]
@@ -70,7 +81,7 @@ def evaluate(model, prompt, arm, cfg, limit, probe=None):
             if orbit:
                 while pending:
                     text, first, end = pending
-                    if end > start+len(block):
+                    if end > start+len(block) and start+len(block)<len(prefix):
                         break
                     orbit.write(text, first+1)
                     pending = next(units, None)
@@ -81,11 +92,12 @@ def evaluate(model, prompt, arm, cfg, limit, probe=None):
         if orbit:
             if pending is not None:
                 raise ValueError('Incomplete document ingestion')
-            selected = orbit.pick(question, len(prefix)-len(cache[4].exact)+cfg.anchor)
+            selected = orbit.pick(question, len(prefix)-len(cache[4].exact)+cfg.anchor,
+                                  resolve=arm=='hybrid')
             orbit.close()
             if probe is not None:
                 return probe(model, cache, system, selected, tail, limit)
-            filtered = identifier_hits(question,selected) if arm in ('linked','titles') else []
+            filtered = identifier_hits(question,selected) if arm in ('linked','titles','hybrid') and not prose else []
             articles = passages(body,question,model,cfg.recall) if arm=='titles' else []
             if articles:
                 selected = joint(model,cache,system,articles)
@@ -105,7 +117,7 @@ def evaluate(model, prompt, arm, cfg, limit, probe=None):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
-    p.add_argument('--arms', nargs='+', default=['sgf'], choices=['sgf','field','stream','full','recall','grouped','linked','titles'])
+    p.add_argument('--arms', nargs='+', default=['sgf'], choices=['sgf','field','stream','full','recall','grouped','linked','titles','hybrid'])
     p.add_argument('--length', type=int, default=4096)
     p.add_argument('--task', default='niah_single_1')
     p.add_argument('--indices', nargs='+', type=int, default=[0])

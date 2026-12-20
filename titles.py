@@ -28,7 +28,7 @@ def passages(body, question, model, capacity):
         text=docs[title]
         budget=capacity//(len(seeds)-i)
         if i==0:
-            text=re.split(r'(?<=[.!?])\s+(?=[A-Z])',text,1)[0]
+            text=re.split(r'(?<=[.!?])\s+(?=[A-Z])',text,maxsplit=1)[0]
         ids=model.ids(text)
         if len(ids)>budget:
             text=model.tok.decode(ids[:budget])

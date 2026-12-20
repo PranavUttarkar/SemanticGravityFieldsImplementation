@@ -29,7 +29,7 @@ def load_results(file, length, arm):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--length', type=int, default=4096)
-    p.add_argument('--arm', default='sgf', choices=['sgf','field','recall','full','stream','grouped','linked','titles'])
+    p.add_argument('--arm', default='sgf', choices=['sgf','field','recall','full','stream','grouped','linked','titles','hybrid'])
     p.add_argument('--tasks', nargs='+', choices=TASKS, default=TASKS)
     p.add_argument('--output', type=Path, default=Path('runs/main.jsonl'))
     p.add_argument('--check-only', action='store_true')

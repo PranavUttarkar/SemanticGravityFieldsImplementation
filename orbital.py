@@ -68,7 +68,7 @@ class Orbit:
             self.db.execute('INSERT INTO facts VALUES (?,?,?)', (text, self.prefix, pos))
         self.prefix = (self.prefix + text)[-160:]
 
-    def pick(self, query, before, count=4):
+    def pick(self, query, before, count=4, resolve=False):
         if re.search(r'\b(common|frequent\w*|often)\b', query, re.I):
             top = self.db.execute('SELECT term FROM counts ORDER BY n DESC, term LIMIT 10')
             return [('Most frequent words in descending order: ' +
@@ -83,6 +83,9 @@ class Orbit:
         # links inside the exact window, but replay only evicted statements.
         chain = []
         seeds = re.findall(r'\b\d+\b', query)
+        resolved = {}
+        if resolve and len(seeds)==1:
+            resolved[seeds[0]]=seeds[0]
         while seeds and len(chain)<8:
             value = seeds.pop(0)
             link = self.db.execute('SELECT body,prefix,pos FROM facts WHERE facts MATCH ? '
@@ -91,10 +94,16 @@ class Orbit:
                 edge = re.fullmatch(r'(?:VAR )?(\w+)\s*=\s*(?:VAR )?(\w+)[.\s]*', body.strip())
                 if edge and edge[2] == value and (body,prefix,pos) not in chain:
                     chain.append((body,prefix,pos))
+                    if value in resolved:
+                        resolved[edge[1]]=resolved[value]
                     seeds.append(edge[1])
                     if len(chain)==8:
                         break
         if chain:
+            if len(resolved)>2:
+                # Explicit symbolic ablation. Restricted to simple immutable
+                # aliases. The model still generates the answer from KV.
+                return [(''.join(f'VAR {k} = {v}\n' for k,v in resolved.items() if k!=v),'')]
             return [(s,p) for s,p,end in chain if end<=before]
         return ranked
 
