@@ -8,7 +8,7 @@ from pathlib import Path
 import torch
 from field import Config
 from gemma import Gemma
-from orbital import Orbit, rehydrate
+from orbital import Orbit, rehydrate, identifier_hits, pack, joint
 from reference import ROOT, archive, rows, score
 
 
@@ -60,7 +60,7 @@ def evaluate(model, prompt, arm, cfg, limit, probe=None):
     peak = 0
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)/'store.sqlite'
-        orbit = Orbit(path) if arm in ('sgf', 'recall', 'grouped') else None
+        orbit = Orbit(path) if arm in ('sgf', 'recall', 'grouped','linked') else None
         units = spans(body+sep,encoded.offsets,len(head)) if orbit else iter(())
         pending = next(units, None)
         for start in range(0, len(prefix), cfg.bridge):
@@ -84,7 +84,13 @@ def evaluate(model, prompt, arm, cfg, limit, probe=None):
             orbit.close()
             if probe is not None:
                 return probe(model, cache, system, selected, tail, limit)
-            selected = rehydrate(model, cache, system, selected, grouped=arm=='grouped')
+            filtered = identifier_hits(question,selected) if arm=='linked' else []
+            if filtered:
+                kept = pack(model,filtered,cfg.recall)
+                kept.sort(key=lambda pair: body.find(pair[0]))
+                selected = joint(model,cache,system,kept)
+            else:
+                selected = rehydrate(model, cache, system, selected, grouped=arm=='grouped')
         peak = max(peak, sum(f.nbytes() for f in cache))
         answer = model.generate(cache, tail, limit)
         return dict(answer=answer, prompt_tokens=len(prefix)+len(tail),
@@ -95,7 +101,7 @@ def evaluate(model, prompt, arm, cfg, limit, probe=None):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
-    p.add_argument('--arms', nargs='+', default=['sgf'], choices=['sgf','field','stream','full','recall','grouped'])
+    p.add_argument('--arms', nargs='+', default=['sgf'], choices=['sgf','field','stream','full','recall','grouped','linked'])
     p.add_argument('--length', type=int, default=4096)
     p.add_argument('--task', default='niah_single_1')
     p.add_argument('--indices', nargs='+', type=int, default=[0])

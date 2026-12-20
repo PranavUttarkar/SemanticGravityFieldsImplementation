@@ -9,32 +9,9 @@ import time
 import torch
 from gemma import Gemma
 from field import Config
-from orbital import rehydrate, focus
+from orbital import rehydrate, focus, pack, joint
 from reference import rows, score
 from run import evaluate
-
-
-def pack(model, candidates, capacity):
-    out = []
-    for text,ctx in candidates:
-        cost = len(model.ids(text))
-        if 0 < cost <= capacity:
-            out.append((text,ctx))
-            capacity -= cost
-    return out
-
-
-def joint(model, cache, system, records):
-    # Concatenate original token IDs without a joiner. Every arm keeps
-    # exactly the same record tokens. Only the left context changes.
-    if not records:
-        return
-    ids = [i for text,_ in records for i in model.ids(text)]
-    prefix = model.ids('<|turn>user\n'+records[0][1])
-    scratch = model.cache(full=True)
-    model.feed(scratch,system+prefix+ids,False)
-    for i in (4,9,14):
-        cache[i].pool = scratch[i].exact[-len(ids):].clone()
 
 
 def trials(model, sample, arms):

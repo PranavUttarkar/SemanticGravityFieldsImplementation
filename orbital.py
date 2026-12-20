@@ -5,7 +5,7 @@ import torch
 from collections import Counter
 
 
-def focus(query, records):
+def identifier_hits(query, records):
     """Prefer intact compound identifiers over partial vocabulary overlap.
 
     Match the union of requested identifiers, so evidence for one cannot
@@ -14,9 +14,37 @@ def focus(query, records):
     pattern = r'(?<!\w)[\w]+(?:-[\w]+)+(?!\w)'
     keys = set(re.findall(pattern, query.casefold()))
     if not keys:
-        return records
-    hits = [(s,p) for s,p in records if keys.intersection(re.findall(pattern,s.casefold()))]
-    return hits or records
+        return []
+    return [(s,p) for s,p in records if keys.intersection(re.findall(pattern,s.casefold()))]
+
+
+def focus(query, records):
+    return identifier_hits(query,records) or records
+
+
+def pack(model, candidates, capacity):
+    out = []
+    for text,ctx in candidates:
+        cost = len(model.ids(text))
+        if 0 < cost <= capacity:
+            out.append((text,ctx))
+            capacity -= cost
+    return out
+
+
+def joint(model, cache, system, records):
+    """Use original token IDs without an additional separator or prompt."""
+    if not records:
+        return []
+    ids = [i for text,_ in records for i in model.ids(text)]
+    if len(ids)>cache[4].cfg.recall:
+        raise ValueError('Replay capacity exceeded')
+    prefix = model.ids('<|turn>user\n'+records[0][1])
+    scratch = model.cache(full=True)
+    model.feed(scratch,system+prefix+ids,False)
+    for i in (4,9,14):
+        cache[i].pool = scratch[i].exact[-len(ids):].clone()
+    return [s for s,_ in records]
 
 
 class Orbit:
