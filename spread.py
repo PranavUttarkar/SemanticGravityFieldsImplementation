@@ -7,7 +7,7 @@ from gemma import Gemma
 from reuse import Document,chat,clock
 
 
-def spread(db,question,model,budget):
+def spread(db,question,model,budget,cap=12,diversify=True):
     terms=list(dict.fromkeys(re.findall(r'\w{2,}',question.lower())))[:64]
     if not terms:
         return []
@@ -23,7 +23,16 @@ def spread(db,question,model,budget):
     n,lo,hi=db.execute('SELECT count(*),min(pos),max(pos)'+sql,args).fetchone()
     if n<=4:
         return shortlist(db,question,model,budget)
-    bins=min(12,n)
+    bins=min(cap,n)
+    if not diversify:
+        rows=db.execute('SELECT text,context,pos'+sql+' ORDER BY rank,pos DESC LIMIT ?',(*args,bins))
+        picked={}
+        for text,ctx,pos in rows:
+            cost=len(model.ids(text))
+            if 0<cost<=budget:
+                picked[pos]=(text,ctx)
+                budget-=cost
+        return [picked[p] for p in sorted(picked)]
     bucket={}
     for text,ctx,pos,rank in db.execute('SELECT text,context,pos,rank'+sql,args):
         b=(pos-lo)*bins//(hi-lo+1)
@@ -56,6 +65,7 @@ def holdout(tok):
 
 if __name__=='__main__':
     import sys
+    from functools import partial
     torch.set_num_threads(4)
     model=Gemma(device='cuda' if torch.cuda.is_available() else 'cpu')
     head=chat(model)
@@ -63,9 +73,14 @@ if __name__=='__main__':
         for i,t,x,y in holdout(model.tok):
             body,_,q=x.rpartition('\n')
             start=clock()
-            doc=Document(model,head,body+'\n','prefix')
+            mode=sys.argv[2] if len(sys.argv)>2 else 'prefix'
+            doc=Document(model,head,body+'\n',mode)
             setup=clock()-start
-            for method,choose in [('recent',shortlist),('spread',spread)][::1 if i%2==0 else -1]:
+            policies=[('recent',shortlist),('spread',spread)]
+            if len(sys.argv)>2:
+                policies=[(f'{mode}-{label}{cap}',partial(spread,cap=cap,diversify=flag))
+                          for cap in (4,12) for label,flag in [('recent',False),('spread',True)]]
+            for method,choose in policies[::1 if i%2==0 else -1]:
                 start=clock()
                 branch,tail,ev=doc.prepare(q,choose)
                 answer=model.generate(branch,tail,48)
