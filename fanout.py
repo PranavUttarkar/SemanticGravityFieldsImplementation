@@ -1,0 +1,144 @@
+"""Generate questions only after all query-independent memory is frozen."""
+import argparse
+import json
+import random
+from pathlib import Path
+
+import torch
+
+from clean import digest
+from field import Config
+from gemma import Gemma
+from hybrid import Index,attach,branch,distill,extra_bytes,page_cache,retained
+from reference import score,rows
+from reuse import chat,clock,feed
+
+
+def ledger(model,n,seed):
+    rng = random.Random(seed)
+    records = []
+    total = 0
+    while total<n:
+        lines = [f'Parcel {rng.getrandbits(64):016x} was sealed by crew {rng.randrange(100000,1000000)}.\n'
+                 for _ in range(1024)]
+        size = len(model.ids(''.join(lines)))
+        records.extend(lines)
+        total += size
+    while total-len(model.ids(records[-1]))>=n:
+        total -= len(model.ids(records.pop()))
+    return ''.join(records),total
+
+
+def reveal(body,seed):
+    rng = random.Random(seed+107)
+    lines = body.splitlines()
+    for i in range(8):
+        batch = rng.sample(range(len(lines)),1+i%2)
+        keys = [lines[j].split()[1] for j in batch]
+        refs = [lines[j].split()[-1].rstrip('.') for j in batch]
+        yield 'Which crew IDs sealed '+' and '.join(keys)+'? Reply with the crew numbers only.',refs
+
+
+@torch.inference_mode()
+def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48):
+    head = chat(model)
+    frozen = {}
+    if sparse:
+        ids = model.ids(body)
+        for mode in ('sink','quest'):
+            start = clock()
+            cache = model.cache(Config(anchor=4,window=508,wells=0),full=mode=='quest')
+            feed(model,cache,head+ids)
+            if mode=='quest':
+                page_cache(model,cache)
+            frozen[mode] = (cache,clock()-start,len(head)+len(ids))
+        del ids
+    start = clock()
+    index = Index(body)
+    base = model.cache(full=True)
+    feed(model,base,head)
+    indexed = clock()-start
+    start = clock()
+    memory,extra = distill(model,head,index)
+    built = clock()-start
+    for method in ('index','hybrid'):
+        frozen[method] = (base,indexed+(built if method=='hybrid' else 0),
+                          len(head)+(extra if method=='hybrid' else 0))
+    print('sealed',actual,index.n,index.disk,flush=True)
+    for i,(question,refs) in enumerate(reveal_fn()):
+        tail = model.ids('\n'+question+'<turn|>\n<|turn>model\n')
+        methods = list(frozen)
+        if i%2:
+            methods.reverse()
+        for method in methods:
+            prefix,build,ingested = frozen[method]
+            indexed_arm = method in ('index','hybrid')
+            resident = retained(prefix)
+            if method=='hybrid':
+                resident += sum(map(extra_bytes,memory))
+            before = torch.cuda.memory_allocated()
+            torch.cuda.reset_peak_memory_stats()
+            start = clock()
+            cache = branch(prefix)
+            evidence = index.retrieve(model,question) if indexed_arm else []
+            feed(model,cache,evidence)
+            if method=='hybrid':
+                attach(cache,memory)
+            ready = clock()
+            token = int(model.feed(cache,tail).argmax())
+            first = clock()
+            output = []
+            for j in range(limit):
+                if token in (1,106):
+                    break
+                output.append(token)
+                if j<limit-1:
+                    token = int(model.feed(cache,[token]).argmax())
+            end = clock()
+            peak = torch.cuda.max_memory_allocated()-before
+            answer = model.tok.decode(output)
+            emit(dict(method=method,index=i,actual=actual,setup=round(build,5),ingest=ingested,
+                      resident=resident,active=retained(cache),peak_delta=peak,
+                      disk=index.disk if indexed_arm else 0,evidence=len(evidence),
+                      prepare=round(ready-start,5),ttft=round(first-start,5),total=round(end-start,5),
+                      tokens=len(output),answer=answer,question_hash=digest(question),
+                      score=score('lookup',answer,refs)))
+            del cache
+    index.close()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('output')
+    parser.add_argument('--ruler',nargs='+')
+    parser.add_argument('--seed',type=int,default=462813)
+    args = parser.parse_args()
+    model = Gemma(device='cuda')
+    model.generate(model.cache(full=True),chat(model),2)
+    with open(args.output,'x',encoding='utf8') as out:
+        def write(row):
+            print(json.dumps(row),file=out,flush=True)
+            print(row['method'],row['index'],row['score'],flush=True)
+        if not args.ruler:
+            for target in (32768,4194304):
+                body,n = ledger(model,target,args.seed+target)
+                sha = digest(body)
+                run(model,body,n,lambda:reveal(body,args.seed+target),
+                    lambda r:write(dict(r,seed=args.seed,source=sha)),target<100000)
+        else:
+            official = {(r['task'],r['index']):r for r in rows() if r['length']==4194304}
+            for task in args.ruler:
+                with Path('runs/4194304',task,'validation.jsonl').open(encoding='utf8') as f:
+                    for item in map(json.loads,f):
+                        ref = official[task,item['index']]
+                        sha = digest(item['input'])
+                        assert sha == ref['input_sha256']
+                        body,_,q = item['input'].rpartition('\n')
+                        def report(r):
+                            write(dict(r,task=task,index=item['index'],source=sha,
+                                       score=score(task,r['answer'],ref['reference'])))
+                        run(model,body,ref['prompt_tokens'],lambda:[(q,ref['reference'])],report,False,128)
+
+
+if __name__=='__main__':
+    main()

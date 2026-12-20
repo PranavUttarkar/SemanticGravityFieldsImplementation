@@ -1,3 +1,4 @@
+from sparse import attend
 """Text-only Gemma 4 E2B inference with explicit single-head KV ownership."""
 import math
 from pathlib import Path
@@ -73,8 +74,7 @@ class Gemma:
                 shared[d] = keys, data[:, 1], positions, mask
             keys, values, positions, mask = shared[d]
             q = rotate(q, positions, self.freq[d])
-            y = F.scaled_dot_product_attention(q[None], keys[None,None].expand(1,8,-1,-1),
-                    values[None,None].expand(1,8,-1,-1), attn_mask=mask.to(q.dtype), scale=1.)
+            y = attend(q, keys, values, mask, cache[min(i,14)] if d==512 else None)
             y = y[0].transpose(0, 1).reshape(len(ids), -1)
             x = x + norm(F.linear(y, weight('self_attn.o_proj')), weight('post_attention_layernorm'))
             h = norm(x, weight('pre_feedforward_layernorm'))
