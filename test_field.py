@@ -94,3 +94,15 @@ class Tests(unittest.TestCase):
         values = torch.tensor([4.,4.,4.,-3.])
         merged = torch.tensor([1.,2.])+torch.tensor([3.,1.]).log()
         torch.testing.assert_close(logits.softmax(0) @ values,merged.softmax(0) @ values[[0,3]])
+
+    def test_spans_use_original_positions(self):
+        from run import spans
+        text = "hi. test\n\n" + "a"*235
+        # Single token straddles the first newline.
+        offsets = [(0,2),(2,4),(4,10),(10,202),(202,len(text))]
+        units = list(spans(text,offsets,50))
+        self.assertEqual(''.join(s for s,_,_ in units),text)
+        self.assertEqual(units[0][1:],(50,53))
+        self.assertEqual(units[1][1:],(52,53))
+        self.assertEqual(units[-1][2],55)
+        self.assertLessEqual(max(len(s) for s,_,_ in units),192)

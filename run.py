@@ -12,7 +12,7 @@ from orbital import Orbit, rehydrate
 from reference import ROOT, archive, rows, score
 
 
-def statements(text):
+def statements(text, aligned=True):
     # Preserve complete short sentences, including their trailing spaces.
     # Keep independent list entries together for frequencies and assignments.
     for line in re.finditer(r'[^\n]*\n|[^\n]+$', text):
@@ -20,7 +20,8 @@ def statements(text):
         if len(raw) <= 192:
             yield raw
             continue
-        for sentence in re.finditer(r'.+?(?:[.!?]\s+(?=[A-Z])|\Z)', raw, re.S):
+        pattern = r'.+?(?:[.!?]\s+|\Z)' if aligned else r'.+?(?:[.!?]\s+(?=[A-Z])|\Z)'
+        for sentence in re.finditer(pattern, raw, re.S):
             unit = sentence.group()
             while len(unit)>192:
                 cut = unit.rfind(' ',0,192)+1 or 192
@@ -28,6 +29,18 @@ def statements(text):
                 unit = unit[cut:]
             if unit:
                 yield unit
+
+
+def spans(text, offsets, start):
+    """Map each character span to actual document token indices in one pass."""
+    char = token = 0
+    for unit in statements(text):
+        first = token
+        char += len(unit)
+        while token<len(offsets) and offsets[token][1]<=char:
+            token += 1
+        end = token + int(token<len(offsets) and offsets[token][0]<char)
+        yield unit, start+first, start+end
 
 
 def evaluate(model, prompt, arm, cfg, limit):
@@ -38,7 +51,8 @@ def evaluate(model, prompt, arm, cfg, limit):
     if not sep:
         raise ValueError('Expected a newline before question')
     head = system + model.ids('<|turn>user\n')
-    prefix = head + model.ids(body + sep)
+    encoded = model.tok.encode(body+sep, add_special_tokens=False)
+    prefix = head + encoded.ids
     tail = model.ids(question + '<turn|>\n<|turn>model\n')
     if arm == 'stream':
         prefix = prefix[:4] + prefix[-(1020-len(tail)):]
@@ -47,26 +61,25 @@ def evaluate(model, prompt, arm, cfg, limit):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)/'store.sqlite'
         orbit = Orbit(path) if arm in ('sgf', 'recall', 'grouped') else None
-        units = statements(body + sep)
+        units = spans(body+sep,encoded.offsets,len(head)) if orbit else iter(())
         pending = next(units, None)
-        consumed = len(head)
         for start in range(0, len(prefix), cfg.bridge):
             block = prefix[start:start+cfg.bridge]
             model.feed(cache, block, False)
             if orbit:
                 while pending:
-                    text = pending
-                    n = len(model.ids(text))
-                    if consumed+n > start+len(block) and start+len(block)<len(prefix):
+                    text, first, end = pending
+                    if end > start+len(block):
                         break
-                    consumed += n
-                    orbit.write(text, consumed)
+                    orbit.write(text, first+1)
                     pending = next(units, None)
             peak = max(peak, sum(f.nbytes() for f in cache))
             if start % 8192 == 0:
                 print(arm, start, peak, flush=True)
         selected = []
         if orbit:
+            if pending is not None:
+                raise ValueError('Incomplete document ingestion')
             selected = orbit.pick(question, len(prefix)-len(cache[4].exact)+cfg.anchor)
             orbit.close()
             selected = rehydrate(model, cache, system, selected, grouped=arm=='grouped')
