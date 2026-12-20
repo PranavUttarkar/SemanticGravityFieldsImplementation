@@ -15,6 +15,7 @@ class Config:
     mass_bias: float = 0.5
     protection: float = 0.02
     replay_bias: float = 0.
+    matched_bridge: bool = False
 
     def __post_init__(self):
         if min(self.anchor, self.recall, self.wells) < 0 or min(self.window, self.bridge) < 1:
@@ -128,7 +129,7 @@ class Field:
             self.keep = self.keep[-511:].clone()
         else:
             overflow = len(self.exact) - c.anchor - c.window
-            if overflow >= c.bridge or (overflow > 0 and not c.wells):
+            if overflow >= c.bridge or (overflow > 0 and not c.wells and not c.matched_bridge):
                 end = a + overflow
                 if c.wells:
                     mask = self.keep[a:end]
