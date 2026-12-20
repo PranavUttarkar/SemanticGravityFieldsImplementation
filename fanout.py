@@ -1,5 +1,6 @@
 """Generate questions only after all query-independent memory is frozen."""
 import argparse
+from recurrence import prepare_stream, recall
 import json
 import random
 from pathlib import Path
@@ -40,7 +41,7 @@ def reveal(body,seed):
 
 
 @torch.inference_mode()
-def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48):
+def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False):
     head = chat(model)
     frozen = {}
     if sparse:
@@ -54,14 +55,18 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48):
             frozen[mode] = (cache,clock()-start,len(head)+len(ids))
         del ids
     start = clock()
-    index = Index(body)
+    index = Index(body,paragraphs=enhanced and body.count('\n\n')>100)
+    if enhanced:
+        index.rerank = True
+        prepare_stream(index,body)
     base = model.cache(full=True)
     feed(model,base,head)
     indexed = clock()-start
     start = clock()
     memory,extra = distill(model,head,index)
     built = clock()-start
-    for method in ('index','hybrid'):
+    arms = ('spans','sample','hybrid') if enhanced else ('index','hybrid')
+    for method in arms:
         frozen[method] = (base,indexed+(built if method=='hybrid' else 0),
                           len(head)+(extra if method=='hybrid' else 0))
     print('sealed',actual,index.n,index.disk,flush=True)
@@ -72,7 +77,7 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48):
             methods.reverse()
         for method in methods:
             prefix,build,ingested = frozen[method]
-            indexed_arm = method in ('index','hybrid')
+            indexed_arm = method in arms
             resident = retained(prefix)
             if method=='hybrid':
                 resident += sum(map(extra_bytes,memory))
@@ -80,7 +85,9 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48):
             torch.cuda.reset_peak_memory_stats()
             start = clock()
             cache = branch(prefix)
-            evidence = index.retrieve(model,question) if indexed_arm else []
+            evidence = index.retrieve(model,question) if indexed_arm and not enhanced else []
+            if enhanced:
+                evidence = recall(index,model,question,method)
             feed(model,cache,evidence)
             if method=='hybrid':
                 attach(cache,memory)
@@ -99,7 +106,7 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48):
             answer = model.tok.decode(output)
             emit(dict(method=method,index=i,actual=actual,setup=round(build,5),ingest=ingested,
                       resident=resident,active=retained(cache),peak_delta=peak,
-                      disk=index.disk if indexed_arm else 0,evidence=len(evidence),
+                      sample_bytes=getattr(index,'samples_bytes',0),disk=index.disk if indexed_arm else 0,evidence=len(evidence),
                       prepare=round(ready-start,5),ttft=round(first-start,5),total=round(end-start,5),
                       tokens=len(output),answer=answer,question_hash=digest(question),
                       score=score('lookup',answer,refs)))
@@ -137,7 +144,7 @@ def main():
                         def report(r):
                             write(dict(r,task=task,index=item['index'],source=sha,
                                        score=score(task,r['answer'],ref['reference'])))
-                        run(model,body,ref['prompt_tokens'],lambda:[(q,ref['reference'])],report,False,128)
+                        run(model,body,ref['prompt_tokens'],lambda:[(q,ref['reference'])],report,False,128,True)
 
 
 if __name__=='__main__':

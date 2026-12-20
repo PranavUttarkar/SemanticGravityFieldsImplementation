@@ -52,7 +52,7 @@ def chunks(body):
 
 
 class Index:
-    def __init__(self,body):
+    def __init__(self,body,paragraphs=False):
         self.db = db = sqlite3.connect('')
         db.execute('PRAGMA cache_size=-1024')
         db.execute('CREATE VIRTUAL TABLE doc USING fts5(body,detail=full)')
@@ -60,7 +60,8 @@ class Index:
         rng = random.Random(1235)
         sample = []
         self.n = 0
-        for i,s in enumerate(chunks(body),1):
+        source = (s for s in body.split('\n\n') if s.strip()) if paragraphs else chunks(body)
+        for i,s in enumerate(source,1):
             db.execute('INSERT INTO doc VALUES(?)',(s,))
             # Weighted reservoir, favor pages with diverse vocabulary.
             words = re.findall(r'\w+',s.lower())
@@ -87,12 +88,14 @@ class Index:
         if self.n<=6:
             ranked = list(self.db.execute('SELECT rowid,body FROM doc ORDER BY rowid'))
         elif terms:
-            ranked = list(self.db.execute('SELECT rowid,body FROM doc WHERE doc MATCH ? ORDER BY rank LIMIT 12',
+            ranked = list(self.db.execute('SELECT rowid,body FROM doc WHERE doc MATCH ? ORDER BY rank LIMIT 48',
                                          (' OR '.join(terms),)))
         else:
             ranked = []
         if not ranked:
             ranked = list(self.db.execute('SELECT rowid,body FROM doc ORDER BY rowid DESC LIMIT 10'))
+        if getattr(self,'rerank',False):
+            ranked = rerank(ranked,terms)
         header = [] if any(i==1 for i,_ in ranked[:1]) else model.ids(self.first)[:44]
         room = budget-len(header)
         selected = []
@@ -132,3 +135,19 @@ def attach(cache,memories):
     for f,bank in zip(cache[4::5],memories):
         if bank:
             f.memory = bank
+
+
+def rerank(pages,terms):
+    seen = set()
+    filtered = []
+    for rank,(pos,text) in enumerate(pages):
+        key = ' '.join(text.splitlines()[-1].lower().split())[:160]
+        if key in seen:
+            continue
+        seen.add(key)
+        terms_lc = [t.strip('"') for t in terms]
+        lead = text.lower()[:180]
+        matches = sum(w in lead for w in terms_lc)
+        coverage = sum(w in text.lower() for w in terms_lc)
+        filtered.append((matches+coverage+4/(rank+1),pos,text))
+    return [(p,t) for _,p,t in sorted(filtered,reverse=True)]
