@@ -127,7 +127,7 @@ def metric(t,answer,refs):
     return score(t,answer,refs)
 
 
-def infer(model,prompt,system,cfg):
+def infer(model,prompt,system,cfg,expand_links=False):
     body,_,question=prompt.rpartition('\n')
     encoded=model.tok.encode(body+'\n',add_special_tokens=False)
     prefix=system+model.ids('<|turn>user\n')+encoded.ids
@@ -137,7 +137,11 @@ def infer(model,prompt,system,cfg):
     recent=len(cache[4].exact)-cfg.anchor
     db=retrieve(model,body+'\n',encoded.offsets,len(encoded.ids)-recent)
     try:
-        records=shortlist(db,question,model,cfg.recall)
+        if expand_links:
+            from neighborhood import expand
+            records=expand(db,question,model,cfg.recall)
+        else:
+            records=shortlist(db,question,model,cfg.recall)
     finally:
         db.close()
     joint(model,cache,system,records)
@@ -153,17 +157,20 @@ if __name__=='__main__':
     p.add_argument('suite')
     p.add_argument('wells',type=int)
     p.add_argument('output')
+    p.add_argument('--refined',action='store_true')
     args=p.parse_args()
     torch.set_num_threads(4)
     model=Gemma(device='cuda' if torch.cuda.is_available() else 'cpu')
     with archive() as z:
         instruction=json.loads(z.read(ROOT+'system_prompts.json'))['ruler_and_deep4y']['text']
     system=model.ids('<bos><|turn>system\n'+instruction+'<turn|>\n')
-    cfg=Config(wells=args.wells,matched_bridge=True)
+    cfg=Config(wells=args.wells,matched_bridge=True,sharpen=args.refined,
+               mass_bias=1. if args.refined else .5)
     with open(args.output,'x',encoding='utf8') as out:
         for length,t,i,x,y in cases(args.suite,model.tok):
             start=time.monotonic()
-            row=infer(model,x,system,cfg)
+            row=infer(model,x,system,cfg,args.refined)
+            row['refined']=args.refined
             row.update(length=length,task=t,index=i,input_sha256=digest(x),wells=args.wells,
                        score=metric(t,row['answer'],y),seconds=round(time.monotonic()-start,2))
             print(json.dumps(row),file=out,flush=True)

@@ -5,6 +5,23 @@ from clean import retrieve,shortlist,metric
 
 
 class Plain(unittest.TestCase):
+    def test_sharpening(self):
+        f=Field(Config(wells=1,sharpen=True,mass_bias=1.),torch.empty(0,2,8))
+        f.absorb(torch.ones(1,2,8)*.1,torch.tensor([10]))
+        f.mass[0]=50
+        f.absorb(torch.ones(1,2,8),torch.tensor([20]))
+        self.assertEqual(len(f.mass),1)
+        self.assertEqual(f.mass.item(),51)
+        torch.testing.assert_close(f.gist,torch.ones_like(f.gist))
+    def test_expansion_only_quotes_originals(self):
+        from neighborhood import expand
+        text='Juniper Cove owns the refectory.\nThe refectory is near Canterbury.\nCanterbury receives fresh bread.\n'
+        db=retrieve(None,text,[(i,i+1) for i in range(len(text))],len(text))
+        self.addCleanup(db.close)
+        model=type('Model',(),{'ids':staticmethod(str.split)})
+        records=expand(db,'Juniper Cove',model,128)
+        self.assertEqual(''.join(t for t,c in records),text)
+
     def test_equal_eviction(self):
         torch.manual_seed(127)
         fields=[Field(Config(wells=w,matched_bridge=True),torch.empty(0,2,8)) for w in (0,384)]

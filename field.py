@@ -1,5 +1,6 @@
 """One KV head. Keys enter before RoPE. No retained computation graphs."""
 from dataclasses import dataclass
+import math
 import torch
 import torch.nn.functional as F
 
@@ -16,6 +17,7 @@ class Config:
     protection: float = 0.02
     replay_bias: float = 0.
     matched_bridge: bool = False
+    sharpen: bool = False
 
     def __post_init__(self):
         if min(self.anchor, self.recall, self.wells) < 0 or min(self.window, self.bridge) < 1:
@@ -69,6 +71,10 @@ class Field:
         k = F.normalize(self.gist[:, 0].float())
         penalty = self.cfg.protection * (self.mass.log() + 10*self.usage)
         cost = 1 - k @ k.T + penalty[:, None] + penalty
+        if self.cfg.sharpen:
+            # Preserve pairs whose keys look similar but values disagree.
+            v = F.normalize(self.gist[:, 1].float())
+            cost += .25 * (1 - v @ v.T)
         cost.fill_diagonal_(torch.inf)
         best, partner = cost.min(1)
         used, pairs = set(), []
@@ -82,7 +88,16 @@ class Field:
         a, b = torch.tensor(pairs, device=k.device).T
         total = self.mass[a] + self.mass[b]
         w = self.mass[b] / total
-        self.gist[a] = torch.lerp(self.gist[a].float(), self.gist[b].float(), w[:, None, None]).to(self.gist)
+        merged = torch.lerp(self.gist[a].float(), self.gist[b].float(), w[:, None, None])
+        if self.cfg.sharpen:
+            # Use the sharper representative only for strongly diluted old
+            # wells. Keep aggregate age and true mass for the position frame.
+            young = torch.where(self.pos[a]>self.pos[b],a,b)
+            old = torch.where(young==a,b,a)
+            restore = (self.mass[old]>=4*self.mass[young]) & (
+                self.gist[old,0].float().norm(dim=1)<.75*self.gist[young,0].float().norm(dim=1))
+            merged = torch.where(restore[:,None,None],self.gist[young].float(),merged)
+        self.gist[a] = merged.to(self.gist)
         self.pos[a] = torch.lerp(self.pos[a], self.pos[b], w)
         self.usage[a] += self.usage[b]
         self.mass[a] = total
@@ -108,6 +123,8 @@ class Field:
         data = torch.cat((self.exact[:a], self.gist, self.pool, self.exact[a:], kv))
         bias = torch.zeros(size, len(data), device=device)
         bias[:, a:a+len(g)] = c.mass_bias * self.mass.log()
+        if c.sharpen:
+            bias[:, a:a+len(g)].clamp_max_(math.log(32))
         bias[:, a+len(g):a+len(g)+len(self.pool)] = c.replay_bias
         delta = query[:, None] - p
         bias.masked_fill_(delta < 0, -torch.inf)
