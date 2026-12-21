@@ -2,6 +2,10 @@
 
 This repository tests a PyTorch reconstruction of [Fixed Memory, Long Context](https://arxiv.org/abs/2612.17084) using Gemma 4 E2B IT. The original implementation is unpublished. Each 8K sweep uses 65 hash-matched prompts, five per task. The comparison uses the [author's archived SGF scores](https://www.semgrav.ai/research/fixed-memory-long-context).
 
+## Latest 4M GPU experiments
+
+[Read the paired results and limitations](FRONTIER.md). Adaptive retrieval scored 80.50% versus the archived 72.08% on 40 identical prompts. The field added no score gain. Five essay families remain unmatched. A separate compressed index saved 68% of storage against a matched SQLite control with similar query latency.
+
 ## Million-token experiments
 
 See [the 1M, 2M and 4M study](MILLION.md) for hash-matched RULER results, separate essay variants, disk retrieval, actual llama.cpp buffer sizes and sparse-KV comparisons. The long runs test prefill reduction using retrieval. The field ablations below test a separate mechanism.

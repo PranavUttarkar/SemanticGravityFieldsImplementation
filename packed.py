@@ -11,10 +11,6 @@ import numpy as np
 WORD = re.compile(rb'[a-zA-Z0-9_]{3,}(?:-[a-zA-Z0-9_]+)*')
 
 
-def bucket(term):
-    return zlib.crc32(term.lower()) & 65535
-
-
 class Packed:
     """Drop high-fanout postings. Verify collisions against the decoded source."""
     def __init__(self,body):
@@ -89,7 +85,18 @@ class Packed:
             for p in pages:
                 page = self.page(p)
                 self.reads += 1
-                for i,line in enumerate(page.splitlines()):
+                # Most postings point to one or two lines in a page. First find
+                # candidate lines in C, then verify the original word boundaries.
+                lower = page.lower()
+                offsets = set()
+                for term,_ in choices[p]:
+                    at = lower.find(term)
+                    while at>=0:
+                        offsets.add(lower.rfind(b'\n',0,at)+1)
+                        at = lower.find(term,at+len(term))
+                for i in sorted(offsets):
+                    end = page.find(b'\n',i)
+                    line = page[i:end if end>=0 else len(page)]
                     words = {m[0].lower() for m in WORD.finditer(line)}
                     score = sum(v for term,v in choices[p] if term in words)
                     if not score:
