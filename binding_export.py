@@ -9,8 +9,8 @@ from learned_pages import LearnedPages, ROOT
 
 
 class Core:
-    def __init__(self):
-        with np.load(ROOT/'binding.npz',allow_pickle=False) as w:
+    def __init__(self,name='binding'):
+        with np.load(ROOT/(name+'.npz'),allow_pickle=False) as w:
             self.params = [w['arr_'+str(j)] for j in range(4)]
 
     def __call__(self,rows):
