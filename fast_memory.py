@@ -55,14 +55,22 @@ def quantized(train,test):
     return out
 
 
-def sample(body,limit=172,fit=fit_predict):
+def sample(body,limit=172,fit=fit_predict,shuffle=False):
     raw = body.encode()
     spans = re.compile(rb"[a-zA-Z0-9_]+")
     codes = np.fromiter((zlib.crc32(m[0]) for m in spans.finditer(raw)),np.uint32)
     if len(codes)<2:
         return ''
+    if shuffle:
+        order = np.arange(len(codes),dtype=np.int32)
+        np.random.default_rng(53741).shuffle(order)
+        codes = codes[order]
     a,b = np.array_split(codes,2)
     logits = np.r_[fit(b,a),fit(a,b)]
+    if shuffle:
+        restored = np.empty_like(logits)
+        restored[order] = logits
+        logits = restored
     # A stochastic softmax read without replacement, returned in source order.
     draw = 112*logits + np.random.default_rng(6173).gumbel(size=len(logits))
     k = min(limit,len(draw))

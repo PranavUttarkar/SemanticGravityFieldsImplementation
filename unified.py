@@ -92,7 +92,8 @@ class Unified:
             if len(text)>2500 and re.search(r'[^\n]{2400}',text):
                 if learn:
                     from fast_memory import sample,quantized,fit_predict
-                    self.view = sample(text,fit=quantized if learn=='compact' else fit_predict)
+                    self.view = sample(text,fit=quantized if learn=='compact' else fit_predict,
+                                       shuffle=learn=='compact')
                 text = '\n'.join(passages(text))
                 self.layout = 'stream'
         if len(text)<=2400:

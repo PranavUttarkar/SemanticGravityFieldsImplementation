@@ -30,6 +30,13 @@ class UnifiedTests(unittest.TestCase):
         finally:
             doc.close()
 
+    def test_disjoint_random_folds_preserve_order(self):
+        text = ' '.join('word'+str(i) for i in range(85))
+        def check(train,test):
+            self.assertFalse(set(train)&set(test))
+            return np.ones(len(test))
+        self.assertEqual(sample(text,fit=check,shuffle=True),text)
+
     def test_multiple_reads(self):
         doc = Unified(''.join(f'Object id{i} is associated with parcel {i}.\n' for i in range(2000)),True)
         try:
