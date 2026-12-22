@@ -64,10 +64,10 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
             frozen[mode] = (cache,clock()-start,len(head)+len(ids))
         del ids
     start = clock()
-    learned = unified and learn=='cascade'
+    learned = unified and learn in ('cascade','multiscale')
     if learned:
         from learned_pages import cascade_index,cascade_evidence
-        index = cascade_index(body)
+        index = cascade_index(body,multiscale=learn=='multiscale')
     elif unified:
         from unified import Unified
         index = Unified(body,learn)
@@ -109,7 +109,7 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
             start = clock()
             cache = branch(prefix)
             if learned and indexed_arm:
-                evidence = cascade_evidence(index,model,question,edge=method=='lexical')
+                evidence = cascade_evidence(index,model,question,edge=method=='lexical',adaptive=learn=='multiscale')
             elif unified:
                 evidence = index.retrieve(model,question,unified if method=='unified' else None,
                                           fast=method=='fast') if indexed_arm else []

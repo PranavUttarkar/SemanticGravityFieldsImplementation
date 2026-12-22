@@ -39,6 +39,9 @@ def generate(task):
 
 if __name__=='__main__':
     mode, = sys.argv[1:]
+    multiscale = mode=='multiscale'
+    if multiscale:
+        mode = 'learn'
     repeat = mode=='repeat'
     if repeat:
         mode = 'cascade'
@@ -80,7 +83,7 @@ if __name__=='__main__':
         from paragraph_trial import evaluate
         evaluate(model)
         raise SystemExit(0)
-    ranker = True if mode=='cascade' else Ranker()
+    ranker = True if mode=='cascade' or multiscale else Ranker()
     if mode=='shared':
         from shared_qa import evaluate
         evaluate(model,ranker)
@@ -132,8 +135,8 @@ if __name__=='__main__':
                             labels = ref['reference'] if group=='matched' else item['outputs']
                             body,_,q = item['input'].rpartition('\n')
                             def emit(r):
-                                save(group+task if mode=='blind' else group,dict(r,task=task,index=item['index'],source=sha,
+                                save('multiscale' if multiscale else group+task if mode=='blind' else group,dict(r,task=task,index=item['index'],source=sha,
                                                 score=score(task,r['answer'],labels)))
                             run(model,body,item['length'],lambda:[(q,labels)],emit,
                                 sparse=False,limit=128,unified=ranker,ablate=task.startswith('qa'),
-                                learn=mode if mode in ('compact','cascade') else mode!='suite')
+                                learn='multiscale' if multiscale else mode if mode in ('compact','cascade') else mode!='suite')

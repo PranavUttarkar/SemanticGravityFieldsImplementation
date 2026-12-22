@@ -19,13 +19,13 @@ def select_budget(hits,adaptive=False):
     return [s for j,(s,v) in enumerate(hits[:3]) if not adaptive or j==0 or v>=-2.2]
 
 
-def cascade_index(body):
+def cascade_index(body,multiscale=False):
     if body.count('\n\n')>64:
         index = LearnedPages(body)
         index.disk += model_bytes()
         return index
     from unified import Unified
-    return Unified(body,'cascade')
+    return Unified(body,'multiscale' if multiscale else 'cascade')
 
 
 def cascade_evidence(index,model,q,edge=False,adaptive=False):

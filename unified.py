@@ -137,8 +137,12 @@ class Unified:
             if len(text)>2500 and re.search(r'[^\n]{2400}',text):
                 if learn:
                     from fast_memory import sample,quantized,fit_predict
-                    self.view = sample(text,fit=quantized if learn=='compact' else fit_predict,
-                                       shuffle=learn=='compact')
+                    if learn=='multiscale':
+                        from timescale import read
+                        self.view = read(text)
+                    else:
+                        self.view = sample(text,fit=quantized if learn=='compact' else fit_predict,
+                                           shuffle=learn=='compact')
                 text = separated(passages(text))
                 self.layout = 'stream'
         if not isinstance(text,str):
@@ -153,7 +157,7 @@ class Unified:
         if isinstance(text,str) and len(text)<=2400:
             self.small = text
         self.coverage = learn=='coverage' and self.layout=='prose'
-        self.store = Packed(text,retain_common=self.coverage,precise=learn=='cascade')
+        self.store = Packed(text,retain_common=self.coverage,precise=learn in ('cascade','multiscale'))
         self.disk = self.store.disk
         self.n = self.store.n
         self.bytes = len(self.header.encode())+len(self.small.encode())+len(self.view.encode())

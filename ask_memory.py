@@ -13,7 +13,8 @@ from reuse import clock,feed
 from memory_prompt import direct_head,evidence_prompt
 from unified import Ranker,Unified
 
-POLICIES = ('neural','coverage','lexical','fast','edge','bm25','cascade','budget')
+LEARNED = ('cascade','budget','multiscale')
+POLICIES = ('neural','coverage','lexical','fast','edge','bm25',*LEARNED)
 
 
 class Reader:
@@ -22,15 +23,15 @@ class Reader:
             raise ValueError(policy)
         if not text.strip():
             raise ValueError('Empty source document')
-        if compact and policy in ('coverage','edge','bm25','cascade','budget'):
+        if compact and policy in ('coverage','edge','bm25',*LEARNED):
             raise ValueError('Compact mode is available with neural, lexical or fast retrieval')
         self.model = model
         self.policy = policy
         self.compact = compact
         start = clock()
-        if policy in ('cascade','budget'):
+        if policy in LEARNED:
             from learned_pages import cascade_index
-            self.index = cascade_index(text)
+            self.index = cascade_index(text,multiscale=policy=='multiscale')
         elif policy in ('edge','bm25'):
             from doc_memory import ParagraphMemory,BM25
             self.index = (ParagraphMemory if policy=='edge' else BM25)(text)
@@ -58,14 +59,14 @@ class Reader:
         start = clock()
         index = self.index
         rank = self.ranker if self.policy in ('neural','coverage') and index.layout=='prose' and not index.small else None
-        if self.policy in ('cascade','budget'):
+        if self.policy in LEARNED:
             from learned_pages import cascade_evidence
-            evidence = cascade_evidence(index,model,question,adaptive=self.policy=='budget')
+            evidence = cascade_evidence(index,model,question,adaptive=self.policy!='cascade')
         elif self.policy in ('edge','bm25'):
             evidence = index.retrieve(model,question)
         else:
             evidence = index.retrieve(model,question,rank,fast=self.policy=='fast')
-        if self.policy not in ('cascade','budget'):
+        if self.policy not in LEARNED:
             evidence = evidence_prompt(model,index.layout,evidence,self.compact)
         retrieved = clock()
         cache = branch(self.prefix)
