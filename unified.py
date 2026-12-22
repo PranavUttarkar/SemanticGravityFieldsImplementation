@@ -153,7 +153,7 @@ class Unified:
         if isinstance(text,str) and len(text)<=2400:
             self.small = text
         self.coverage = learn=='coverage' and self.layout=='prose'
-        self.store = Packed(text,retain_common=self.coverage)
+        self.store = Packed(text,retain_common=self.coverage,precise=learn=='cascade')
         self.disk = self.store.disk
         self.n = self.store.n
         self.bytes = len(self.header.encode())+len(self.small.encode())+len(self.view.encode())

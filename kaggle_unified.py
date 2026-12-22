@@ -11,6 +11,7 @@ ESSAY = 'niah_single_2 niah_single_3 niah_multikey_1 niah_multiquery niah_multiv
 N = 4194304
 SEED = 1596731
 HOLDOUT = 98471503
+CASCADE = 57134291
 
 
 def execute(*args):
@@ -24,8 +25,8 @@ def execute(*args):
 
 def generate(task):
     extra = []
-    if mode=='holdout':
-        extra = ['--transfer-seed',str(HOLDOUT),'--spread','--spread-start','5000']
+    if mode in ('holdout','cascade'):
+        extra = ['--transfer-seed',str(SEED),'--spread','--spread-start','5000']
     if mode in ('fresh','blind'):
         extra = ['--transfer-seed',str(SEED),'--qa-offset','2300']
         if mode=='blind':
@@ -37,14 +38,16 @@ def generate(task):
 
 if __name__=='__main__':
     mode, = sys.argv[1:]
-    assert mode in ('suite','sparse','fresh','sink','learn','blind','shared','compact','paragraph','holdout','pages')
+    assert mode in ('suite','sparse','fresh','sink','learn','blind','shared','compact','paragraph','holdout','pages','cascade')
+    if mode=='cascade':
+        SEED = CASCADE
     if mode=='holdout':
         SEED = HOLDOUT
     if mode=='blind':
         SEED = 9042719
     os.environ['TOKENIZERS_PARALLELISM'] = 'false'
     execute('-m','pip','install','-q','onnxruntime','wonderwords==3.0.1')
-    data = ['--qa','--essays'] if mode in ('suite','learn','compact','holdout') else [] if mode in ('sink','sparse') else ['--qa']
+    data = ['--qa','--essays'] if mode in ('suite','learn','compact','holdout','cascade') else [] if mode in ('sink','sparse') else ['--qa']
     execute('setup_data.py',*data)
     from unified import Ranker
     from fanout import run,ledger,reveal,chat,Gemma,score,digest,rows
@@ -60,7 +63,7 @@ if __name__=='__main__':
         from paragraph_trial import evaluate
         evaluate(model)
         raise SystemExit(0)
-    ranker = Ranker()
+    ranker = True if mode=='cascade' else Ranker()
     if mode=='shared':
         from shared_qa import evaluate
         evaluate(model,ranker)
@@ -87,7 +90,7 @@ if __name__=='__main__':
                     if mode=='sink':
                         break
         else:
-            transfer = mode in ('fresh','blind','holdout')
+            transfer = mode in ('fresh','blind','holdout','cascade')
             tasks = MATCHED[:4] if mode in ('fresh','blind') else MATCHED+ESSAY
             with concurrent.futures.ThreadPoolExecutor(2) as pool:
                 jobs = {task:pool.submit(generate,task) for task in tasks}
@@ -114,4 +117,4 @@ if __name__=='__main__':
                                                 score=score(task,r['answer'],labels)))
                             run(model,body,item['length'],lambda:[(q,labels)],emit,
                                 sparse=False,limit=128,unified=ranker,ablate=task.startswith('qa'),
-                                learn='compact' if mode=='compact' else mode!='suite')
+                                learn=mode if mode in ('compact','cascade') else mode!='suite')

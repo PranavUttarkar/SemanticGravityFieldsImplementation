@@ -27,7 +27,7 @@ def page_blocks(body):
 
 class Packed:
     """Drop high-fanout postings. Verify collisions against the decoded source."""
-    def __init__(self,body,retain_common=False):
+    def __init__(self,body,retain_common=False,precise=False):
         self.file = tempfile.TemporaryFile()
         offsets = array('Q',[0])
         postings = array('Q')
@@ -39,11 +39,18 @@ class Packed:
             self.file.write(zlib.compress(page,1))
             offsets.append(self.file.tell())
         self.n = len(offsets)-1
-        self._directory(offsets,postings,retain_common)
+        self._directory(offsets,postings,retain_common,precise)
 
-    def _directory(self,offsets,postings,retain_common=False):
+    def _directory(self,offsets,postings,retain_common=False,precise=False):
         entries = np.frombuffer(postings,dtype=np.uint64)
         entries.sort()
+        if precise and len(entries) and not retain_common:
+            # Apply the fanout limit to a complete 24-bit tag before grouping
+            # by the 16-bit directory address. Adjacent tags share no quota.
+            keys = (entries>>16).astype(np.uint32)
+            sizes = np.diff(np.r_[0,np.flatnonzero(keys[1:]!=keys[:-1])+1,len(keys)])
+            entries = entries[np.repeat(sizes<=max(8,self.n//10),sizes)]
+            retain_common = True
         buckets = (entries>>24).astype(np.int32)
         counts = np.bincount(buckets,minlength=65536)
         cap = max(8,self.n//10)
