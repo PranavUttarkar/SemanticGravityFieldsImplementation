@@ -1,5 +1,6 @@
 import unittest
 import zlib
+import numpy as np
 
 from packed import Packed
 from learned_pages import cascade_index,cascade_evidence,select_budget,LearnedPages
@@ -11,6 +12,47 @@ class Reader:
 
 
 class PageTests(unittest.TestCase):
+    def test_file_stream(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        raw = 'A'*65535+'\n\n'+'\n\n'.join(f'Entry\nCity {i}\nLabel{i} bridge.' for i in range(75))
+        with TemporaryDirectory() as directory:
+            path = Path(directory)/'example.txt'
+            path.write_text(raw,encoding='utf8')
+            x,y = cascade_index(raw),cascade_index(path)
+            try:
+                self.assertEqual(x.n,y.n)
+                for index in (x,y):
+                    index.file.seek(0)
+                self.assertEqual(x.file.read(),y.file.read())
+                self.assertEqual(x.select('What is label32?'),y.select('What is label32?'))
+            finally:
+                x.close()
+                y.close()
+    def test_slow_crossfit(self):
+        from timescale import slow,choose
+        train = np.resize(np.array([811,9001,811],dtype=np.uint32),40000)
+        test = np.resize(np.array([811,9001,12834],dtype=np.uint32),4200)
+        before = test.copy()
+        logits = slow(train,test)
+        self.assertGreater(logits[0],logits[2])
+        np.testing.assert_array_equal(logits,choose(train,test))
+        np.testing.assert_array_equal(test,before)
+
+    def test_all_items_once(self):
+        from word_trial import strict
+        self.assertTrue(strict('Blue, green',['Green','blue']))
+        self.assertFalse(strict('blue green green',['Green','blue']))
+
+    def test_untitled(self):
+        source = '\n\n'.join(f'Unique parcel item{i} is ticketed' for i in range(200))
+        index = cascade_index(source,multiscale=True)
+        try:
+            self.assertIn('item77',''.join(cascade_evidence(index,Reader(),'Find item77')))
+            self.assertLessEqual(index.reranked,80)
+        finally:
+            index.close()
+
     def test_independent_posting_cap(self):
         # Two different tags share one 16-bit directory slot.
         difference = zlib.crc32(b'common') ^ zlib.crc32(b'token97156')

@@ -1,8 +1,34 @@
-# Semantic Gravity Fields · independent reconstruction
+# Organizing memory for questions we have not seen yet
+
+**Primary research question**
+
+How should a system organize a long stream before it knows the questions, so it can recover all necessary evidence under fixed memory and compute budgets, even when indexing cues change or disappear?
+
+**In plain language**
+
+If you could read a library once, what would you keep and how would you file it so you could answer a surprise question cheaply, even if someone removed the labels?
+
+### Three current approaches
+
+- **Keep the model’s attention history.** Full KV stores it all. [Quest](https://arxiv.org/abs/2406.10774) reads selected pages, while [StreamingLLM](https://arxiv.org/abs/2309.17453) keeps anchors and recent tokens.
+- **Learn or compress a memory state.** [Titans](https://arxiv.org/abs/2501.00663) learns at inference. [SGF](https://arxiv.org/abs/2612.17084) combines a bounded field with disk recall.
+- **Build an external catalog.** Lexical search, linked passages and systems such as [HippoRAG](https://arxiv.org/abs/2405.14831) organize evidence outside the language model. A short context holds the selected material.
+
+### Current evidence
+
+Our [learned reader](CASCADE.md) averaged **92.74% across 130 fresh nominal 4M RULER prompts**. Strict answer matching scored 80%. In a separate 4,194,386-token QA test it reached **52/80** versus **11/80** for a local streaming cache, taking 61 versus 1,963 seconds including setup. The reader uses a short KV cache and a growing external index. It did not win every memory or latency measure.
+
+In the [catalog benchmark](ORGANIZATION.md), changing only the title assignments reversed which retriever won. On 120 multi-hop questions the linked reader beat BM25 by 26.7 points with clean titles and trailed by 10.8 points with shuffled titles. Checking titles against the text raised the number of questions solved under all four conditions from **31 to 73**, versus 46 for BM25. This measures recovery of every supporting record. Neither the benchmark nor the architecture has an established state-of-the-art claim.
+
+On a second collection, the [240-question comparison](CASCADE.md#second-corpus-and-240-new-questions) found **47.5% normalized exact match versus 35.0% for BM25**, with 54% less index space and 25% less elapsed time for setup and all questions. This compares complete recipes. The winning one includes three cached examples. Retrieval alone reached 39.6%.
+
+Use `python ask_memory.py your-file.txt --policy examples --limit 64` for that QA recipe, `--policy cascade` for the two-seed reader or `--policy budget` to limit evidence by confidence. These policies read paragraph collections incrementally from UTF-8 files. Use blank lines between records and optional titles on their own line. For a collection with unreliable first-line titles, `--check-titles` enables the experimental consistency check described in the organization study. See [setup and reproduction](CASCADE.md#reproduction).
+
+## Original SGF reconstruction
 
 This repository tests a PyTorch reconstruction of [Fixed Memory, Long Context](https://arxiv.org/abs/2612.17084) using Gemma 4 E2B IT. The original implementation is unpublished. Each 8K sweep uses 65 hash-matched prompts, five per task. The comparison uses the [author's archived SGF scores](https://www.semgrav.ai/research/fixed-memory-long-context).
 
-## Latest 4M GPU experiments
+## Earlier 4M GPU experiments
 
 The [unified reader](UNIFIED.md) scored **83.87% on a new 65-prompt holdout** at nominal 4M length, below the 90% target. It scored 90.33% on 40 hash-matched development inputs and 92.13% including 25 local variants. The learned reader uses external text retrieval and a short KV cache. The complete 65-prompt SGF comparison remains open.
 

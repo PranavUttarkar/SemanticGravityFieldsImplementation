@@ -6,6 +6,8 @@ from statistics import mean
 from audit_unified import load,inputs,MATCHED,ESSAY,json
 from page_trial import normalize
 from paired_stats import compare
+from math import comb
+from pathlib import Path
 
 
 def transfer(splits):
@@ -47,10 +49,40 @@ def costs(split):
             print(t,[sum(r[k] for r in arm if r['task']==t) for k in ('score','em')])
 
 
+def confirmation(control=False):
+    from page_trial import SECOND
+    by_method = {}
+    for method in (['bm25demo','examples'] if control else SECOND):
+        path = Path('results',('control_' if control else 'second_')+method+'.jsonl')
+        arm = list(map(json.loads,path.read_text(encoding='utf8').splitlines()))
+        assert len(arm)==240 and all(r['method']==method for r in arm)
+        by_method[method] = {r['question_hash']:r for r in arm}
+        assert len(by_method[method])==240
+        print(method,'setup+240',round(arm[0]['setup']+sum(r['total'] for r in arm),3),
+              {k:round(mean(r[k] for r in arm),5) for k in
+               ('support','score','em','setup','total','lookup','disk','resident','active','peak_delta','evidence')})
+    pairs = [('examples','bm25demo')] if control else [('linked','bm25'),('adaptive','linked'),('examples','adaptive'),('adaptive','bm25'),('examples','bm25')]
+    if control:
+        prior = list(map(json.loads,Path('results/second_examples.jsonl').read_text().splitlines()))
+        print('changed predictions',sum(r['answer']!=by_method['examples'][r['question_hash']]['answer'] for r in prior))
+    for a,b in pairs:
+        x,y = by_method[a],by_method[b]
+        assert x.keys()==y.keys()
+        for task in ('both','squad','hotpot'):
+            for metric in ('score','em'):
+                diffs = [x[k][metric]-y[k][metric] for k in x if task=='both' or x[k]['task']==task]
+                w,l = diffs.count(1),diffs.count(-1)
+                n = w+l
+                p = min(1.,2*sum(comb(n,j) for j in range(min(w,l)+1))/2**n)
+                print(a,b,task,metric,w,l,round(p,6))
+
+
 if __name__=='__main__':
     splits = [s for s in sys.argv[1:] if s in ('cascade','repeat','holdout')]
     if splits:
         transfer(splits)
     for s in sys.argv[1:]:
-        if s not in splits:
+        if s in ('second','control'):
+            confirmation(s=='control')
+        elif s not in splits:
             costs(s)
