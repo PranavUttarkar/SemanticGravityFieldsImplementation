@@ -1,0 +1,195 @@
+"""One query-independent compressed text store. No generator templates or task labels."""
+from collections import defaultdict
+from hashlib import sha256
+from pathlib import Path
+import io
+import math
+import re
+
+import numpy as np
+from packed import Packed,WORD
+from stream_select import blocks
+
+
+class Ranker:
+    def __init__(self):
+        from setup_data import download
+        from tokenizers import Tokenizer
+        import onnxruntime as ort
+        base = ('https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2/resolve/'
+                '233902d25c440f23af6f7d6e94d2946bac0bee0a/')
+        for name,path,checksum in (
+            ('tokenizer.json','.models/rank.json','d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66'),
+            ('onnx/model_quint8_avx2.onnx','.models/rank.onnx','c80a8b34256ea453093d612e3ac48d3d965a0c0a48c7906709af8b8e28461bf9')):
+            download(base+name,path)
+            if sha256(Path(path).read_bytes()).hexdigest()!=checksum:
+                raise ValueError(path)
+        self.tok = Tokenizer.from_file('.models/rank.json')
+        self.tok.enable_truncation(max_length=256)
+        self.tok.enable_padding()
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 2
+        self.session = ort.InferenceSession('.models/rank.onnx',options,providers=['CPUExecutionProvider'])
+
+    def __call__(self,q,texts):
+        scores = []
+        for i in range(0,len(texts),8):
+            batch = self.tok.encode_batch([(q,t) for t in texts[i:i+8]])
+            feed = {k:np.array([getattr(b,a) for b in batch],dtype=np.int64)
+                    for k,a in [('input_ids','ids'),('attention_mask','attention_mask'),('token_type_ids','type_ids')]}
+            scores.extend(self.session.run(None,feed)[0].ravel().tolist())
+        return scores
+
+
+def passages(text):
+    # Keep headings with their paragraphs. Overlap long uninterrupted text.
+    seen = set()
+    for para in text.split('\n\n'):
+        para = ' '.join(para.split())
+        if not para:
+            continue
+        for i in range(0,len(para),1000):
+            s = para[i:i+1200]
+            h = sha256(s.encode()).digest()[:12]
+            if h not in seen:
+                seen.add(h)
+                yield s
+            if i+1200>=len(para):
+                break
+
+
+def words(s):
+    return {m[0].lower() for m in WORD.finditer(s.encode())}
+
+
+class Unified:
+    def __init__(self,body):
+        self.header = body[:128]
+        self.small = ''
+        self.layout = 'lines'
+        if body.count('\n\n')>64:
+            # Drop duplicate paragraph bodies, preserving any short leading title.
+            paras = {}
+            for p in body.split('\n\n'):
+                parts = p.strip().splitlines()
+                if not parts:
+                    continue
+                part = '\n'.join(parts[1:] if len(parts)>1 and len(parts[0])<40 else parts)
+                paras.setdefault(part,part)
+            text = '\n'.join(passages('\n\n'.join(paras)))
+            self.layout = 'prose'
+        else:
+            text = ''.join(blocks(io.StringIO(body)))
+            if len(text)>2500 and re.search(r'[^\n]{2400}',text):
+                text = '\n'.join(passages(text))
+                self.layout = 'stream'
+        if len(text)<=2400:
+            self.small = text
+        self.store = Packed(text)
+        self.disk = self.store.disk
+        self.n = self.store.n
+        self.bytes = len(self.header.encode())+len(self.small.encode())
+
+    def close(self):
+        self.store.close()
+
+    def search(self,terms,limit=72,phrases=()):
+        pages = defaultdict(float)
+        weights = {}
+        for term in sorted(terms):
+            ids = self.store.candidates(term)
+            if not len(ids):
+                continue
+            weight = math.log1p(self.n/len(ids))
+            weights[term] = weight
+            for p in ids:
+                pages[int(p)] += weight
+        scores = {}
+        for p in sorted(pages,key=pages.get,reverse=True)[:limit]:
+            self.reads += 1
+            for line in self.store.page(p).decode(errors='replace').splitlines():
+                w = words(line)
+                if w & weights.keys():
+                    normalized = ' '.join(re.findall(r'\w+',line.lower()))
+                    bonus = sum(1+int(f in normalized[:110]) for f in phrases if f in normalized)
+                    scores[line] = sum(weights[x] for x in sorted(w & weights.keys()))+6*bonus
+        return sorted(scores,key=scores.get,reverse=True)
+
+    def retrieve(self,model,q,ranker=None,budget=896):
+        self.reads = self.reranked = 0
+        if self.small:
+            return model.ids(self.small)[:budget]
+        if self.layout=='lines':
+            result = self.store.retrieve(model,q,depth=2,budget=min(448,budget))
+            self.reads = self.store.reads
+            return result
+        original = words(q)
+        if self.layout=='stream':
+            # Center short windows on rare query terms, otherwise sample raw text.
+            result = model.ids(self.header+'\n')
+            terms = sorted((len(self.store.candidates(t)),t) for t in original-words(self.header))
+            seen = set()
+            for count,t in terms:
+                if not 0<count<=8:
+                    continue
+                for p in self.store.candidates(t):
+                    self.reads += 1
+                    page = self.store.page(int(p))
+                    for m in re.finditer(rb'\b'+re.escape(t)+rb'\b',page.lower()):
+                        span = page[max(0,m.start()-170):m.end()+220].decode(errors='ignore')
+                        if q.lower() in span.lower() or span in seen:
+                            continue
+                        seen.add(span)
+                        result.extend(model.ids(span+'\n'))
+                        if len(result)>=budget:
+                            return result[:budget]
+            if seen:
+                return result
+            original = set()
+        def pairs(text):
+            ws = re.findall(r'\w+',text.lower())
+            return {a+' '+b for a,b in zip(ws,ws[1:]) if len(a)+len(b)>5}
+        phrases = pairs(q)
+        hits = self.search(original,phrases=phrases)[:24]
+        if not hits:
+            # Distributed, deterministic raw passages for global evidence.
+            result = model.ids(self.header+'\n')
+            for p in np.linspace(0,self.n-1,8,dtype=int):
+                self.reads += 1
+                result.extend(model.ids(self.store.page(int(p))[:640].decode(errors='replace'))[:budget//8])
+            return result[:budget]
+        if ranker is not None:
+            scores = dict(zip(hits,ranker(q,hits)))
+            self.reranked += len(hits)
+            hits.sort(key=scores.get,reverse=True)
+            seeds = hits[:2]
+            # Follow shared low-fanout terms from model-selected evidence.
+            prior = {}
+            links = set()
+            for s in seeds:
+                links.update(pairs(s[:320])-phrases)
+                for w in sorted(words(s)-original):
+                    freq = len(self.store.candidates(w))
+                    if 0<freq<=64:
+                        prior[w] = (1+int(w.decode() in s[:220].lower()))/(freq**.35)
+            more = [s for s in self.search(sorted(prior,key=prior.get,reverse=True)[:36],80,links)
+                    if s not in scores][:12]
+            if more:
+                for doc,value in zip(more,ranker(q,more)):
+                    scores[doc] = value+min(6,3*len(pairs(doc[:140]) & links))
+                self.reranked += len(more)
+                hits = sorted(scores,key=scores.get,reverse=True)
+        original = {w for w in original if len(self.store.candidates(w))}
+        result = []
+        covered = set()
+        for step in range(5):
+            if not hits:
+                break
+            s = max(hits,key=lambda x:(scores[x] if ranker else -hits.index(x))+
+                    1.5*len((words(x)&original)-covered)+3*len(pairs(x[:120]) & phrases))
+            hits.remove(s)
+            covered.update(words(s))
+            result.extend(model.ids(s+'\n\n')[:min(budget-len(result),256)])
+            if budget-len(result)<48:
+                break
+        return result

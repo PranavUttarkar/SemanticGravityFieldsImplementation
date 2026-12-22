@@ -19,6 +19,7 @@ parser.add_argument('--samples', type=int, default=5)
 parser.add_argument('--long', action='store_true', help='Memoize repeated sections for long NIAH. Require published hashes.')
 parser.add_argument('--native-words', action='store_true', help='Disable archive-compatible word encoding')
 parser.add_argument('--transfer-seed',type=int)
+parser.add_argument('--qa-offset',type=int,default=1300)
 args = parser.parse_args()
 base = Path('.models/RULER/scripts/data').resolve()
 sys.path[:0] = [str(base / 'synthetic'), str(base)]
@@ -119,7 +120,7 @@ if args.transfer_seed is not None:
     sys.argv[2] = f'runs/transfer-{args.transfer_seed}/{args.length}'
     sys.argv += ['--random_seed',str(args.transfer_seed)]
     if spec['task']=='qa':
-        sys.argv += ['--pre_samples','1300']
+        sys.argv += ['--pre_samples',str(args.qa_offset)]
 for key, value in spec['args'].items():
     sys.argv.extend(['--'+key, str(value)])
 if args.long and spec['task']=='niah':

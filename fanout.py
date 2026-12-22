@@ -42,14 +42,15 @@ def reveal(body,seed):
 
 
 @torch.inference_mode()
-def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,adaptive=False,robust=False):
+def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,adaptive=False,robust=False,
+        unified=None,ablate=False):
     head = chat(model)
-    if adaptive:
+    if adaptive or unified:
         head = head[:-len(model.ids('<turn|>\n<|turn>user\n'))]+model.ids(' Answer only the final question. Return just the requested answers, with no explanation or repetition of examples.<turn|>\n<|turn>user\n')
     frozen = {}
     if sparse:
         ids = model.ids(body)
-        for mode in ('sink','quest'):
+        for mode in (('sink',) if sparse=='sink' else ('sink','quest')):
             start = clock()
             cache = model.cache(Config(anchor=4,window=508,wells=0),full=mode=='quest')
             feed(model,cache,head+ids)
@@ -58,7 +59,11 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
             frozen[mode] = (cache,clock()-start,len(head)+len(ids))
         del ids
     start = clock()
-    index = Adaptive(body,robust) if adaptive else Index(body,paragraphs=enhanced and body.count('\n\n')>100)
+    if unified:
+        from unified import Unified
+        index = Unified(body)
+    else:
+        index = Adaptive(body,robust) if adaptive else Index(body,paragraphs=enhanced and body.count('\n\n')>100)
     if enhanced and not adaptive:
         index.rerank = True
         prepare_stream(index,body)
@@ -66,9 +71,11 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
     feed(model,base,head)
     indexed = clock()-start
     start = clock()
-    memory,extra = distill(model,head,index)
+    memory,extra = ([],0) if unified else distill(model,head,index)
     built = clock()-start
     arms = ('spans','sample','hybrid') if enhanced and not adaptive else ('index','hybrid')
+    if unified:
+        arms = ('lexical','unified') if ablate else ('unified',)
     for method in arms:
         frozen[method] = (base,indexed+(built if method=='hybrid' else 0),
                           len(head)+(extra if method=='hybrid' else 0))
@@ -88,7 +95,10 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
             torch.cuda.reset_peak_memory_stats()
             start = clock()
             cache = branch(prefix)
-            evidence = index.retrieve(model,question) if indexed_arm and (adaptive or not enhanced) else []
+            if unified:
+                evidence = index.retrieve(model,question,unified if method=='unified' else None) if indexed_arm else []
+            else:
+                evidence = index.retrieve(model,question) if indexed_arm and (adaptive or not enhanced) else []
             if enhanced and not adaptive:
                 evidence = recall(index,model,question,method)
             feed(model,cache,evidence)
@@ -112,7 +122,9 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
                       sample_bytes=getattr(index,'samples_bytes',0),disk=index.disk if indexed_arm else 0,evidence=len(evidence),
                       prepare=round(ready-start,5),ttft=round(first-start,5),total=round(end-start,5),
                       tokens=len(output),answer=answer,question_hash=digest(question),
-                      score=score('lookup',answer,refs)))
+                      score=score('lookup',answer,refs),
+                      **(dict(reads=index.reads,reranked=index.reranked,layout=index.layout,
+                              preview_bytes=index.bytes) if unified and indexed_arm else {})))
             del cache
     index.close()
 
