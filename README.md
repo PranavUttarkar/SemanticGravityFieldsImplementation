@@ -16,6 +16,8 @@ If you could read a library once, what would you keep and how would you file it 
 
 ### Current evidence
 
+[Can a recommender follow a changing fact?](WORLDS.md) A one-message policy calibrated on invented histories recovered the updated evidence on 40 of 70 questions versus 20 for BM25. It lost 11 hits on 64 stable questions. Across five separate document retrieval tests, a compressed fixed-weight index used 33–37% fewer counted bytes than compiled BM25S with a common text store. Synthetic scoring did not consistently beat the fixed weights.
+
 [Can synthetic practice teach a tiny model to find the second passage?](BINDING.md) A 1,121-parameter ranker trained on synthetic links recovered all evidence in its top three results for 97 of 131 additional HotpotQA questions after indexing 4.19M tokens. BM25 recovered 48 and supervised trees recovered 94. The difference from the trees was inconclusive, and the tiny ranker lost on SQuAD. This measures passage retrieval before generation.
 
 The [active memory study](ACTIVE.md) asks whether an inspection that corrects one record should also change future filing rules. In a simulated drifting catalog, separating immediate corrections from longer-term updates raised decision accuracy from 90.73% to 95.52% on the same 512 checks. A local consistency rule reached 97.41%. This is an experiment in memory maintenance, independent of language generation.
