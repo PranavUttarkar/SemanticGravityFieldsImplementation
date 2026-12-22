@@ -91,8 +91,8 @@ class Unified:
             text = ''.join(blocks(io.StringIO(body)))
             if len(text)>2500 and re.search(r'[^\n]{2400}',text):
                 if learn:
-                    from fast_memory import sample
-                    self.view = sample(text)
+                    from fast_memory import sample,quantized,fit_predict
+                    self.view = sample(text,fit=quantized if learn=='compact' else fit_predict)
                 text = '\n'.join(passages(text))
                 self.layout = 'stream'
         if len(text)<=2400:
@@ -175,7 +175,8 @@ class Unified:
                     self.reads += 1
                     page = self.store.page(int(p))
                     for m in re.finditer(rb'\b'+re.escape(t)+rb'\b',page.lower()):
-                        span = page[max(0,m.start()-170):m.end()+220].decode(errors='ignore')
+                        before,after = (96,140) if self.learn=='compact' else (170,220)
+                        span = page[max(0,m.start()-before):m.end()+after].decode(errors='ignore')
                         if q.lower() in span.lower() or span in seen:
                             continue
                         seen.add(span)

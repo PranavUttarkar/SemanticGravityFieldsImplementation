@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from fast_memory import fit_predict, sample
+from fast_memory import fit_predict, quantized, sample
 from unified import Unified
 
 
@@ -11,8 +11,9 @@ class Reader:
 class UnifiedTests(unittest.TestCase):
     def test_association(self):
         data = np.arange(20480,dtype='I')
-        losses = fit_predict(data,np.array([2,31000],dtype='I'))
-        self.assertGreater(losses[0],losses[1])
+        for fit in (fit_predict,quantized):
+            losses = fit(data,np.array([2,31000],dtype='I'))
+            self.assertGreater(losses[0],losses[1])
         self.assertEqual(sample('alpha beta gamma',3),'alpha beta gamma')
         self.assertEqual(sample(''),'')
 

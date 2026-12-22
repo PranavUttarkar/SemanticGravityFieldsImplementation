@@ -110,6 +110,8 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
                 evidence = index.retrieve(model,question) if indexed_arm and (adaptive or not enhanced) else []
             if learn and indexed_arm and index.layout=='prose':
                 evidence = model.ids('Use these excerpts. Give the shortest complete answer in the exact wording of the source, preserving list order. If asked a yes/no question, answer Yes or No.\n')+evidence
+            elif learn=='compact' and indexed_arm:
+                evidence += model.ids('\nInclude every requested item exactly once. If there are multiple answers, put one per line. Preserve the exact spelling and digits.\n')
             if enhanced and not adaptive:
                 evidence = recall(index,model,question,method)
             feed(model,cache,evidence)

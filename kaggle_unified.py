@@ -34,12 +34,12 @@ def generate(task):
 
 if __name__=='__main__':
     mode, = sys.argv[1:]
-    assert mode in ('suite','sparse','fresh','sink','learn','blind','shared')
+    assert mode in ('suite','sparse','fresh','sink','learn','blind','shared','compact')
     if mode=='blind':
         SEED = 9042719
     os.environ['TOKENIZERS_PARALLELISM'] = 'false'
     execute('-m','pip','install','-q','onnxruntime','wonderwords==3.0.1')
-    execute('setup_data.py',*(['--qa','--essays'] if mode in ('suite','learn') else ['--qa'] if mode in ('fresh','blind','shared') else []))
+    execute('setup_data.py',*(['--qa','--essays'] if mode in ('suite','learn','compact') else ['--qa'] if mode in ('fresh','blind','shared') else []))
     from unified import Ranker
     from fanout import run,ledger,reveal,chat,Gemma,score,digest,rows
     from transfer import links,questions
@@ -100,4 +100,4 @@ if __name__=='__main__':
                                                 score=score(task,r['answer'],labels)))
                             run(model,body,item['length'],lambda:[(q,labels)],emit,
                                 sparse=False,limit=128,unified=ranker,ablate=task.startswith('qa'),
-                                learn=mode!='suite')
+                                learn='compact' if mode=='compact' else mode!='suite')
