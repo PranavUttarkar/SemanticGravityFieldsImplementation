@@ -34,12 +34,12 @@ def generate(task):
 
 if __name__=='__main__':
     mode, = sys.argv[1:]
-    assert mode in ('suite','sparse','fresh','sink','learn','blind')
+    assert mode in ('suite','sparse','fresh','sink','learn','blind','shared')
     if mode=='blind':
         SEED = 9042719
     os.environ['TOKENIZERS_PARALLELISM'] = 'false'
     execute('-m','pip','install','-q','onnxruntime','wonderwords==3.0.1')
-    execute('setup_data.py',*(['--qa','--essays'] if mode in ('suite','learn') else ['--qa'] if mode in ('fresh','blind') else []))
+    execute('setup_data.py',*(['--qa','--essays'] if mode in ('suite','learn') else ['--qa'] if mode in ('fresh','blind','shared') else []))
     from unified import Ranker
     from fanout import run,ledger,reveal,chat,Gemma,score,digest,rows
     from transfer import links,questions
@@ -47,6 +47,10 @@ if __name__=='__main__':
     ranker = Ranker()
     model = Gemma(device='cuda')
     model.generate(model.cache(full=True),chat(model),2)
+    if mode=='shared':
+        from shared_qa import evaluate
+        evaluate(model,ranker)
+        raise SystemExit(0)
     official = {(r['task'],r['index']):r for r in rows() if r['length']==N}
     variants = {(r['task'],r['index']):r['input_sha256'] for r in
                 map(json.loads,open('results/million_focus.jsonl')) if r['length']==N and not r['matched']}
@@ -77,6 +81,8 @@ if __name__=='__main__':
                     job.result()
                     group = mode if transfer else 'essay' if task in ESSAY else 'matched'
                     root = f'runs/transfer-{SEED}' if transfer else 'runs'
+                    if mode=='fresh' and task.startswith('qa'):
+                        root += '-qa2300'
                     with open(Path(root,str(N),task,'validation.jsonl'),encoding='utf8') as f:
                         for item in map(json.loads,f):
                             key = task,item['index']

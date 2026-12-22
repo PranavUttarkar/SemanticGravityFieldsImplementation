@@ -43,7 +43,7 @@ def reveal(body,seed):
 
 @torch.inference_mode()
 def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,adaptive=False,robust=False,
-        unified=None,ablate=False,learn=False):
+        unified=None,ablate=False,learn=False,fast=False):
     head = chat(model)
     if adaptive or unified:
         head = head[:-len(model.ids('<turn|>\n<|turn>user\n'))]+model.ids(' Answer only the final question. Return just the requested answers, with no explanation or repetition of examples.<turn|>\n<|turn>user\n')
@@ -80,6 +80,8 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
     arms = ('spans','sample','hybrid') if enhanced and not adaptive else ('index','hybrid')
     if unified:
         arms = ('lexical','unified') if ablate else ('unified',)
+        if fast:
+            arms += ('fast',)
     for method in arms:
         frozen[method] = (base,indexed+(built if method=='hybrid' else 0),
                           len(head)+(extra if method=='hybrid' else 0))
@@ -87,7 +89,9 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
     for i,(question,refs) in enumerate(reveal_fn()):
         tail = model.ids('\n'+question+'<turn|>\n<|turn>model\n')
         methods = list(frozen)
-        if i%2:
+        if fast:
+            methods = methods[i%len(methods):]+methods[:i%len(methods)]
+        elif i%2:
             methods.reverse()
         for method in methods:
             prefix,build,ingested = frozen[method]
@@ -100,7 +104,8 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
             start = clock()
             cache = branch(prefix)
             if unified:
-                evidence = index.retrieve(model,question,unified if method=='unified' else None) if indexed_arm else []
+                evidence = index.retrieve(model,question,unified if method=='unified' else None,
+                                          fast=method=='fast') if indexed_arm else []
             else:
                 evidence = index.retrieve(model,question) if indexed_arm and (adaptive or not enhanced) else []
             if learn and indexed_arm and index.layout=='prose':

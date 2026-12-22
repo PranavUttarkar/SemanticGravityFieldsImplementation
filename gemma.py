@@ -79,7 +79,7 @@ class Gemma:
             keys, values, positions, mask = shared[d]
             q = rotate(q, positions, self.freq[d])
             y = attend(q, keys, values, mask, cache[min(i,14)] if d==512 else None)
-            y = y[0].transpose(0, 1).reshape(len(ids), -1)
+            y = y[0].transpose(0, 1).reshape(len(ids_t), -1)
             x = x + norm(F.linear(y, weight('self_attn.o_proj')), weight('post_attention_layernorm'))
             h = norm(x, weight('pre_feedforward_layernorm'))
             h = act(F.linear(h, weight('mlp.gate_proj'))) * F.linear(h, weight('mlp.up_proj'))

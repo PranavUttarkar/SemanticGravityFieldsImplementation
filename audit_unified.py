@@ -25,7 +25,8 @@ def verify(name):
     totals = defaultdict(list)
     for task in tasks:
         n = (16 if task.startswith('qa') else 8) if name=='blind' else 5
-        with open(f'{path}/{N}/{task}/validation.jsonl',encoding='utf8') as f:
+        root = path+'-qa2300' if name=='offset' and task.startswith('qa') else path
+        with open(f'{root}/{N}/{task}/validation.jsonl',encoding='utf8') as f:
             for i,item in enumerate(map(json.loads,f)):
                 assert item['index']==i and i<n
                 sha = digest(item['input'])

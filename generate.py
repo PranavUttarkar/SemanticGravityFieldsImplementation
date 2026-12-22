@@ -119,6 +119,8 @@ sys.argv = [str(script), '--save_dir', 'runs/' + str(args.length),
             '--num_samples', str(args.samples), '--template', task['template'] + task['answer_prefix']]
 if args.transfer_seed is not None:
     sys.argv[2] = f'runs/transfer-{args.transfer_seed}/{args.length}'
+    if spec['task']=='qa' and not args.spread and args.qa_offset!=1300:
+        sys.argv[2] = f'runs/transfer-{args.transfer_seed}-qa{args.qa_offset}/{args.length}'
     sys.argv += ['--random_seed',str(args.transfer_seed)]
     if spec['task']=='qa':
         sys.argv += ['--pre_samples',str(args.qa_offset)]

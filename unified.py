@@ -152,7 +152,7 @@ class Unified:
                     scores[line] = sum(weights[x] for x in sorted(w & weights.keys()))+6*bonus
         return sorted(scores,key=scores.get,reverse=True)
 
-    def retrieve(self,model,q,ranker=None,budget=896):
+    def retrieve(self,model,q,ranker=None,budget=896,fast=False):
         self.reads = self.reranked = 0
         if self.small:
             return model.ids(self.small)[:budget]
@@ -193,6 +193,23 @@ class Unified:
         phrases = pairs(q)
         anchors = self.follow(q)
         hits = list(dict.fromkeys(anchors+self.search(original,phrases=phrases)))[:24]
+        if fast and hits:
+            # Use title edges from the first two hits, weighting the original
+            # question and a link from more than one passage independently.
+            seeds = hits[:2]
+            neighbors = [self.follow(s[:290]) for s in seeds]
+            choices = list(dict.fromkeys(hits+sum(neighbors,[])))
+            def strength(s):
+                overlap = words(s)&original
+                lexical = sum(math.log1p(self.n/(1+len(self.store.candidates(w)))) for w in sorted(overlap))
+                rank = 18/(1+hits.index(s)) if s in hits else 0
+                edges = sum(1/(1+.2*ns.index(s)) for ns in neighbors if s in ns)
+                return rank+lexical*.35+18*edges+25*(s in anchors)
+            chosen = sorted(choices,key=strength,reverse=True)[:3]
+            out = []
+            for s in chosen:
+                out.extend(model.ids(s+'\n\n')[:180])
+            return out[:budget]
         if not hits:
             # Distributed, deterministic raw passages for global evidence.
             result = model.ids(self.header+'\n')
