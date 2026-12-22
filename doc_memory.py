@@ -38,14 +38,17 @@ class BM25:
         self.db.execute('PRAGMA query_only=on')
         self.disk = self.db.execute('PRAGMA page_count').fetchone()[0]*self.db.execute('PRAGMA page_size').fetchone()[0]
 
-    def retrieve(self,model,q):
+    def rank(self,q):
         terms = list(dict.fromkeys(re.findall(r'\w{2,}',q.lower())))[:64]
         query = ' OR '.join('"'+t+'"' for t in terms)
         if not query:
             return []
         hits = [text for text, in self.db.execute(
             'SELECT text FROM docs WHERE docs MATCH ? ORDER BY rank LIMIT 3',(query,))]
-        return render(model,hits)
+        return hits
+
+    def retrieve(self,model,q):
+        return render(model,self.rank(q))
 
     def close(self):
         self.db.close()

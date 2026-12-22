@@ -1,0 +1,144 @@
+"""Frozen post-ingest QA cohort with passage and answer audits."""
+import json,random,re,string,sys
+from pathlib import Path
+from statistics import mean
+from shared_qa import corpus,sources,clean
+from clean import digest
+from reference import score
+from doc_memory import BM25,render
+from learned_pages import LearnedPages,ROOT
+
+METHODS = ['bm25','edge','seed','linked']
+COUNT = 40
+WEIGHTS = sum((ROOT/(s+'.npz')).stat().st_size for s in ('seed','linked'))
+
+
+def reveal(chosen,dev=False):
+    squad,hot = sources()
+    used = {r['question_hash'] for s in ('shared','paragraph','learn','blind','holdout','offset')
+            for r in map(json.loads,Path('results/unified_'+s+'.jsonl').read_text().splitlines())}
+    def fresh(q):
+        if any(digest(prefix+q) in used for prefix in ('','Question: ')):
+            return False
+        used.add(digest(q))
+        return True
+    single,multi = [],[]
+    for d in squad:
+        for p in d['paragraphs']:
+            doc = clean(d['title'].replace('_',' '))+'\n'+clean(p['context'])
+            for q in p['qas']:
+                if q['answers'] and fresh(q['question']):
+                    single.append((q['question'],[a['text'] for a in q['answers']],{doc}))
+    for d in hot:
+        docs = {t:(clean(t),clean(''.join(ss))) for t,ss in d['context']}
+        support = {docs.get(t) for t,_ in d['supporting_facts']}
+        if support and support<=chosen and fresh(d['question']):
+            multi.append((d['question'],[d['answer']],{'\n'.join(s) for s in support}))
+    rng = random.Random(20261222)
+    rng.shuffle(single)
+    rng.shuffle(multi)
+    group = slice(COUNT,COUNT+200) if dev else slice(COUNT)
+    return [case for pair in zip(single[group],multi[group]) for case in pair]
+
+
+def normalize(s):
+    s = s.lower().translate(str.maketrans('','',string.punctuation))
+    return clean(re.sub(r'\b(a|an|the)\b',' ',s))
+
+
+def rank(store,q,method):
+    if method=='bm25':
+        return store.rank(q)
+    if method=='edge':
+        return store.rank(q,True)
+    return [s for s,_ in store.select(q,method=='linked')[:3]]
+
+
+def metrics(answer,refs):
+    return dict(score=score('qa',answer,refs),em=int(normalize(answer) in map(normalize,refs)))
+
+
+def evaluate(model):
+    import torch
+    from hybrid import branch,retained
+    from reuse import clock,feed
+    from memory_prompt import direct_head
+    with torch.inference_mode():
+        body,n,chosen = corpus(model)
+        sha = digest(body)
+        head = direct_head(model)
+        directive = model.ids('Use the excerpts to answer the final question. Give the shortest complete answer in the original wording. Preserve names and numbers.\n')
+        prefix = model.cache(full=True)
+        start = clock()
+        feed(model,prefix,head)
+        overhead = clock()-start
+        stores = {}
+        for name,cls in [('bm25',BM25),('pages',LearnedPages)]:
+            start = clock()
+            store = cls(body)
+            stores[name] = store,clock()-start+overhead
+            print('sealed',name,store.disk,flush=True)
+        with open('/kaggle/working/pages.jsonl','x') as f:
+            for i,(q,refs,gold) in enumerate(reveal(chosen)):
+                tail = model.ids('\n'+q+'<turn|>\n<|turn>model\n')
+                for method in METHODS[i%4:]+METHODS[:i%4]:
+                    store,setup = stores['bm25' if method=='bm25' else 'pages']
+                    before = torch.cuda.memory_allocated()
+                    torch.cuda.reset_peak_memory_stats()
+                    start = clock()
+                    cache = branch(prefix)
+                    hits = rank(store,q,method)
+                    ids = render(model,hits)
+                    lookup = clock()-start
+                    feed(model,cache,directive+ids)
+                    answer = model.generate(cache,tail,64)
+                    total = clock()-start
+                    r = dict(task='hotpot' if i%2 else 'squad',index=i,method=method,source=sha,actual=n,
+                             question_hash=digest(q),support=int(gold<=set(hits)),answer=answer,
+                             setup=setup,lookup=lookup,total=total,disk=store.disk+(WEIGHTS if method in METHODS[2:] else 0),
+                             resident=retained(prefix),active=retained(cache),evidence=len(ids),
+                             peak_delta=torch.cuda.max_memory_allocated()-before,**metrics(answer,refs))
+                    print(json.dumps(r),file=f,flush=True)
+                    print(i,method,r['score'],flush=True)
+                    del cache
+        for store,_ in stores.values():
+            store.close()
+
+
+def audit(path=None):
+    from support_check import Tokens
+    cache = Path('runs/pagecache.json')
+    if cache.exists():
+        body,n,c = json.loads(cache.read_text())
+        chosen = set(map(tuple,c))
+    else:
+        body,n,chosen = corpus(Tokens())
+    sha = digest(body)
+    pages,bm25 = LearnedPages(body),BM25(body)
+    cases = reveal(chosen,dev=not path)
+    print(n,len(cases),pages.disk,bm25.disk,flush=True)
+    if path:
+        rows = list(map(json.loads,Path(path).read_text(encoding='utf8').splitlines()))
+        data = {(r['method'],r['index']):r for r in rows}
+        assert len(rows)==len(data)==len(cases)*len(METHODS)
+    for method in METHODS:
+        support = []
+        for i,(q,refs,gold) in enumerate(cases):
+            hits = rank(bm25 if method=='bm25' else pages,q,method)
+            support.append(int(gold<=set(hits)))
+            if path:
+                r = data[method,i]
+                assert r['source']==sha and r['actual']==n and r['question_hash']==digest(q)
+                assert r['support']==support[-1] and r['evidence']==len(render(Tokens(),hits))
+                assert all(r[k]==v for k,v in metrics(r['answer'],refs).items())
+        print(method,sum(support[::2]),sum(support[1::2]),flush=True)
+        if path:
+            for offset in (0,1):
+                arm = [data[method,i] for i in range(offset,len(cases),2)]
+                print(offset,[round(mean(r[k] for r in arm),5) for k in ('score','em','lookup','total','evidence')])
+    bm25.close()
+    pages.close()
+
+
+if __name__=='__main__':
+    audit(*sys.argv[1:])
