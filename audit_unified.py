@@ -6,7 +6,7 @@ import re
 from statistics import mean
 import sys
 import subprocess
-from kaggle_unified import MATCHED,ESSAY,N
+from kaggle_unified import MATCHED,ESSAY,N,HOLDOUT
 from clean import digest
 from reference import rows,score
 
@@ -18,9 +18,11 @@ def load(name):
 
 def prepare():
     """Regenerate missing inputs while preserving previous transfer offsets."""
-    for split in ('learn','offset','blind'):
-        for task in (MATCHED+ESSAY if split=='learn' else MATCHED[:4]):
+    for split in ('learn','offset','blind','holdout'):
+        for task in (MATCHED+ESSAY if split in ('learn','holdout') else MATCHED[:4]):
             extra = []
+            if split=='holdout':
+                extra = ['--transfer-seed',str(HOLDOUT),'--spread','--spread-start','5000']
             if split=='offset':
                 extra = ['--transfer-seed','1596731','--qa-offset','2300']
             if split=='blind':
@@ -34,7 +36,7 @@ def prepare():
 
 
 def inputs(name,task):
-    root = dict(offset='runs/transfer-1596731',blind='runs/transfer-9042719').get(name,'runs')
+    root = dict(offset='runs/transfer-1596731',blind='runs/transfer-9042719',holdout=f'runs/transfer-{HOLDOUT}').get(name,'runs')
     if name=='offset' and task.startswith('qa'):
         root += '-qa2300'
     return Path(root,str(N),task,'validation.jsonl')
@@ -45,8 +47,9 @@ def verify(name):
     by_key = {(r['task'],r['index'],r['method']):r for r in data}
     assert len(data)==len(by_key)
     official = {(r['task'],r['index']):r for r in rows() if r['length']==N}
-    original = name not in ('blind','offset')
-    tasks = MATCHED+ESSAY if original else MATCHED[:4]
+    original = name not in ('blind','offset','holdout')
+    tasks = MATCHED+ESSAY if original or name=='holdout' else MATCHED[:4]
+    prior = {r['source'] for split in ('learn','offset','blind') for r in load(split)} if name=='holdout' else set()
     totals = defaultdict(list)
     for task in tasks:
         exact = []
@@ -55,6 +58,7 @@ def verify(name):
             for i,item in enumerate(map(json.loads,f)):
                 assert item['index']==i and i<n
                 sha = digest(item['input'])
+                assert sha not in prior
                 matched = original and task in MATCHED
                 if matched:
                     assert sha==official[task,i]['input_sha256']

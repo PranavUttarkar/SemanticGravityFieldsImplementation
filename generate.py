@@ -21,6 +21,7 @@ parser.add_argument('--native-words', action='store_true', help='Disable archive
 parser.add_argument('--transfer-seed',type=int)
 parser.add_argument('--qa-offset',type=int,default=1300)
 parser.add_argument('--spread',action='store_true',help='Draw nonadjacent transfer questions')
+parser.add_argument('--spread-start',type=int,default=2500)
 args = parser.parse_args()
 base = Path('.models/RULER/scripts/data').resolve()
 sys.path[:0] = [str(base / 'synthetic'), str(base)]
@@ -133,7 +134,7 @@ if args.spread and spec['task']=='qa':
     old = 'generate_input_output(index + args.pre_samples, used_docs)'
     assert source.count(old)==1
     # The answerable SQuAD development split has 5928 entries.
-    indices = random.Random(args.transfer_seed).sample(range(2500,5900),args.samples)
+    indices = random.Random(args.transfer_seed).sample(range(args.spread_start,5900),args.samples)
     source = source.replace('except:\n                if used_docs > incremental:',
                             'except AssertionError:\n                if used_docs <= incremental: raise\n                if used_docs > incremental:')
     source = source.replace(old,'generate_input_output(spread_indices[index], used_docs)')
