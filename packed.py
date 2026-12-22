@@ -27,7 +27,7 @@ def page_blocks(body):
 
 class Packed:
     """Drop high-fanout postings. Verify collisions against the decoded source."""
-    def __init__(self,body):
+    def __init__(self,body,retain_common=False):
         self.file = tempfile.TemporaryFile()
         offsets = array('Q',[0])
         postings = array('Q')
@@ -39,15 +39,15 @@ class Packed:
             self.file.write(zlib.compress(page,1))
             offsets.append(self.file.tell())
         self.n = len(offsets)-1
-        self._directory(offsets,postings)
+        self._directory(offsets,postings,retain_common)
 
-    def _directory(self,offsets,postings):
+    def _directory(self,offsets,postings,retain_common=False):
         entries = np.frombuffer(postings,dtype=np.uint64)
         entries.sort()
         buckets = (entries>>24).astype(np.int32)
         counts = np.bincount(buckets,minlength=65536)
         cap = max(8,self.n//10)
-        live = counts<=cap
+        live = np.ones_like(counts,dtype=bool) if retain_common else counts<=cap
         self.offset = self.file.tell()
         self.file.write(offsets)
         self.directory = self.file.tell()

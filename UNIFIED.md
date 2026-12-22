@@ -1,8 +1,23 @@
 # Unified text memory at 4M
 
-**The learned reader reaches 90.33% on the 40 prompts that match the SGF archive.** The other 25 prompts are essay variants. On all 65 local prompts the same configuration scores 92.13%. The full paper result remains unreplicated. The [SGF paper](https://arxiv.org/pdf/2612.17084) reports 82.4 on all 13 families with a different method. The [archive](https://www.semgrav.ai/research/fixed-memory-long-context) scores 72.08 on the identical 40.
+**The frozen reader scored 83.87% on 65 new inputs across all 13 families.** It missed the 90% target. During development it reached 90.33% on the 40 prompts that match the SGF archive. The other 25 prompts are essay variants. On all 65 local development prompts the same reader scored 92.13%. The full paper result remains unreplicated. The [SGF paper](https://arxiv.org/pdf/2612.17084) reports 82.4 on all 13 families with a different method. The [archive](https://www.semgrav.ai/research/fixed-memory-long-context) scores 72.08 on the identical 40.
 
-The 40 cases are development data. They measure progress on those examples. They cannot establish a new state of the art. The best independent evidence is the separate 48-input evaluation below.
+The 40 cases measure progress on those examples. They cannot establish a new state of the art. The [full holdout](results/unified_holdout.jsonl) is a within-generator test using seed 98471503, five examples per family and QA indices sampled from 5000 through 5899. The generator lengths range from 3,952,857 to 4,194,304. All source hashes must differ from development and prior transfer data. Questions use familiar templates and sources. For QA 1, the background can repeat the same articles.
+
+| Final holdout | Score % |
+|---|---:|
+| QA 1 and QA 2 | 20 and 60 |
+| Common and frequent words | 98 and 93.33 |
+| Variable tracking | 44 |
+| Single needles 1, 2, 3 | 100, 80, 100 |
+| Multikey 1, 2, 3 | 100, 100, 100 |
+| Multiquery and multivalue | 95 and 100 |
+
+Both word tasks had four fully correct lists out of five. Lexical retrieval tied neural reranking on both QA families. Only 4/10 QA responses passed. Across the three new QA cohorts (offset, blind and full holdout), the neural reader scored 16/26 on QA 1 and 14/26 on QA 2. These different topic mixes are much less favorable than the development examples.
+
+**Post-hoc QA diagnostic.** In three holdout QA 1 cases the lossy directory had dropped every term in the question. The optional `--policy coverage` retains all postings for prose and ignores only terms present on more than 80% of pages during search. On the [31 QA 1 cases](results/unified_support.jsonl) the selected evidence contained an accepted answer in 25 cases versus 22 before the change. By cohort, development stayed at 5/5, offset stayed at 4/5, blind increased from 12 to 13 of 16 and the final holdout increased from 1 to 3 of 5. Mean index bytes increased from 851,165 to 961,528. This is evidence availability measured after inspecting failures. No generated-answer gain is established for this option. Repeat with `python support_transfer.py runs/new_support.jsonl` after preparing data.
+
+The observed gain over the archived scores is 18.25 points. Resampling the eight family differences with replacement 50,000 times gives a central 95% range of 5.00 to 31.75 points. This is a sensitivity check on family composition. It does not account for prompt reuse during development, omitted families or model selection. Run [paired_stats.py](paired_stats.py) to reproduce this and the two-sided sign tests.
 
 ## What is actually stored
 
@@ -49,11 +64,25 @@ On a stricter blind check that requires the complete list without extra or dupli
 
 The fast policy used a smaller evidence budget and scored four questions the neural reader missed. The reverse happened four times. This tie at 50% offers no assurance of equivalent accuracy elsewhere. Rebuild the document and verify the rows with `python shared_qa.py results/unified_shared.jsonl`.
 
+## Matched-budget retrieval on a second set of questions
+
+The [paragraph experiment](paragraph_trial.py) kept the 4,194,386-token corpus fixed and sampled another 48 questions after ingestion. It excluded the data ranges used by the previous shared QA and the earlier blind QA indices. The new [paragraph store](doc_memory.py) puts individual record IDs in compressed postings, then decompresses groups of 12 records for final ranking. It uses inverse document frequency, phrase overlap and optional searches for titles introduced by the first result. No neural reranker was loaded. The SQLite control uses FTS5 with its built-in BM25, full positional information and default tokenizer. All arms pass up to 180 tokens from each of three passages to the same model and rotate run order.
+
+| Reader | SQuAD | HotpotQA | Index MB | Setup s | Lookup ms | Query s | Setup + 48 s |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| SQLite BM25 | 16/24 | 9/24 | 29.22 | 1.12 | 66.4 | 0.800 | 39.51 |
+| Compressed paragraphs | 19/24 | 7/24 | 13.46 | 2.39 | 10.0 | 0.755 | 38.63 |
+| With title links | 19/24 | 8/24 | 13.46 | 2.39 | 11.9 | 0.759 | 38.83 |
+
+The 53.9% reduction measures serialized index storage, counting the length array too. The GPU peak increase during a query averaged about 30 MB across all three. Title links beat BM25 on four questions and lost on two, with 42 ties (two-sided sign test p = 0.6875). There is no reliable accuracy lead. The 5.6× lookup speed advantage includes query tokenization of selected evidence. Index building was slower, and end-to-end time fell by only 1.7%. This compares against a full SQLite index, and does not establish a lead over optimized compressed retrieval engines. Verify with `python paragraph_trial.py results/unified_paragraph.jsonl` and `python paired_stats.py paragraph`.
+
 ## Where cross-fitting breaks
 
 In [a controlled locality test](stress_sampler.py), 13 randomly chosen strings each appear 27 times among 65,523 distractors that appear three times each. Each trial changes where the important words occur while preserving all multiplicities. Across five seeds both contiguous-half samplers retained every target under uniform placement and zero when all were in the first quarter. Their training split had no examples of the rare localized patterns when scoring the opposite split.
 
 The compact version assigns occurrences randomly to two disjoint folds and restores source order at the end. It retains all 13 targets on all five seeds even when the repeated words are localized within the first 1% of background. In that condition 97.91% of its 172 sampled tokens belonged to the target set. These [45 observations](results/sampler_stress.jsonl) concern support in the sample, before the language model reads it. The random split was designed in response to this failure and needs independent validation.
+
+**Compact regression.** The 8-bit table has five output dimensions and takes 15 MiB. Version 37 combined that change with random splits, shorter stream windows and a distinct-list instruction on non-prose inputs. With the same 65 examples, recall was 83.58% matched and 87.97% mixed. QA was unchanged. Common words rose to 82%, but 0/5 lists were exactly correct. Frequent words stayed at 86.67%. Variable tracking fell from 76% to 20% because every answer contained a single variable. That path uses no reconstruction table, so the regression implicates the instruction. The default reader retains the original prompt.
 
 ## Sparse attention controls
 
@@ -69,6 +98,10 @@ Each synthetic source is sealed once and queried eight times with fresh branches
 | 55,264 | Unified | 8/8 | 100 | 3.90 | 1.29 | 0.31 |
 | 4,194,329 | Unified | 8/8 | 100 | 7.40 | 1.29 | 3.57 |
 | 4,204,418 | Unified | 8/8 | 100 | 4.96 | 1.29 | 3.86 |
+| 4,194,329 | Sink, paired rerun | 0/8 | 0 | 1876.63 | 9.43 | 0 |
+| 4,194,329 | Unified, paired rerun | 8/8 | 100 | 7.33 | 1.29 | 3.57 |
+
+The last pair ran in the same Kaggle job on the same ledger as version 29. The [streaming control](streaming_graph.py) checked four consecutive CUDA graph prefill steps for exact cache equality against eager execution. Prefix processing took 1,871.88 s with the sink cache and 1.12 s with the index. Average subsequent queries took 0.593 and 0.776 s respectively. The roughly 256× difference for setup plus eight queries comes from skipping the source model pass. It is specific to this implementation and exact-key workload. The rerun reuses previously tested synthetic questions, generated only after sealing. Input weights, Python memory and graph workspace are outside the retained cache figures.
 
 These are local PyTorch implementations. The [Quest](https://arxiv.org/abs/2406.10774) mechanism uses 16-token page extrema and at most 512 selected tokens per global head at single-token decode. Prefill and question blocks use dense global attention. The implementation recomputes rotations and lacks the authors' optimized kernels. The streaming control retains four sinks and 508 recent global positions with 128-token prefill chunks. Both preserve Gemma's local layers. The 4M dense Quest backing KV exceeds a single T4. No Quest time at 4M is inferred. The index wins on setup and retained GPU memory in these synthetic trials. On the 32K ledger the average query alone takes 0.783 s versus 0.491 s sink and 0.750 s Quest. Exact identifiers favor lexical retrieval. Timings exclude sparse input tokenization, model loading, source construction and evaluation. These are latency measurements, not FLOP or energy measurements.
 
@@ -88,7 +121,7 @@ Across the 40 matched learned cases, median index storage is 2.88 MB, median act
 
 ## Reproduction
 
-Install [dependencies](requirements.txt). Kaggle launchers use a fresh checkout with internet, a T4 and write JSONL to /kaggle/working. Run python kaggle_unified.py followed by the mode. Each run downloads the pinned model and checks data. The archive records below preserve successful executions.
+Install [dependencies](requirements.txt). Kaggle launchers use a fresh checkout with internet, a T4 and write JSONL to /kaggle/working. Run `python kaggle_unified.py` followed by the mode. Each run downloads the pinned model and checks data. The archive records below preserve 778 generations from ten successful executions. They include paired controls, repeated questions and exploratory variants. Two additional attempts stopped before evaluation, one on an interrupted weights download and one on an inference wrapper error.
 
 | Kaggle | Mode | Commit | Output |
 |---|---|---|---|
@@ -97,8 +130,16 @@ Install [dependencies](requirements.txt). Kaggle launchers use a fresh checkout 
 | 31 | fresh | 156f69a | [offset](results/unified_offset.jsonl) |
 | 32 | learn | 156f69a | [learned](results/unified_learn.jsonl) |
 | 33 | blind | 37c61f6 | [blind](results/unified_blind.jsonl) |
+| 35 | sink | a3bc223 | [full streaming](results/unified_sink.jsonl) |
 | 36 | shared | a3bc223 | [shared corpus](results/unified_shared.jsonl) |
+| 37 | compact | b070cce | [compact](results/unified_compact.jsonl) |
+| 38 | paragraph | 9ea1d89 | [BM25 and compressed paragraph readers](results/unified_paragraph.jsonl) |
+| 39 | holdout | dd31c0d | [all 13 families](results/unified_holdout.jsonl) |
 
 Use current main to verify. Run `python setup_data.py --qa --essays`, then `python audit_unified.py --prepare` to regenerate missing validation files, check source and question digests, coverage, scoring, and sparse results. The older offset run now has a distinct QA directory to preserve prior experiments. Allow several GB for generated data in addition to model storage.
 
-Relevant comparisons beyond our tests include [BEAVER](https://arxiv.org/abs/2603.19635) for structural prompt compression, [CoMem](https://arxiv.org/abs/2607.28263) for reusable intermediate representations, and [Self-Indexing Attention](https://arxiv.org/abs/2609.13205) for shared sparse prefill and decode. We have no head-to-head results against those systems.
+## Research context and limits
+
+The broad ideas have prior work. [Test-time training layers](https://arxiv.org/abs/2407.04620) and [Titans](https://arxiv.org/abs/2501.00663) study learned memory at inference. Here the learned state is a disposable evidence sampler outside Gemma. [StreamingLLM](https://arxiv.org/abs/2309.17453) informs the sink control. Training, accelerator kernels and supported context lengths vary across methods.
+
+Relevant comparisons beyond our tests include [BEAVER](https://arxiv.org/abs/2603.19635) for structural prompt compression, [CoMem](https://arxiv.org/abs/2607.28263) for reusable intermediate representations, [MiniCPM-SALA](https://arxiv.org/abs/2602.11761) for hybrid sparse and linear attention and [Self-Indexing Attention](https://arxiv.org/abs/2609.13205) for shared sparse prefill and decode. We have no head-to-head results against those systems. The current evidence supports a workload-specific reduction in index storage and GPU prefill. A general efficiency or novelty claim would require matched hardware, stronger optimized implementations, equivalent accuracy and end-to-end accounting for host and GPU allocations.

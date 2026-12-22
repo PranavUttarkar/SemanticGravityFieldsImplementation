@@ -10,6 +10,14 @@ class Reader:
 
 
 class UnifiedTests(unittest.TestCase):
+    def test_preserve_medium_frequency_postings(self):
+        from packed import Packed
+        index = Packed(('fixture '+'x'*7900+'\n')*20,retain_common=True)
+        try:
+            self.assertEqual(len(index.candidates(b'fixture')),20)
+        finally:
+            index.close()
+
     def test_paragraph_control(self):
         from doc_memory import BM25, ParagraphMemory
         body = '\n\n'.join('Entry\nRecord '+str(i)+'\nA document about item'+str(i) for i in range(131))

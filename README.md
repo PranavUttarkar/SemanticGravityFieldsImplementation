@@ -4,11 +4,15 @@ This repository tests a PyTorch reconstruction of [Fixed Memory, Long Context](h
 
 ## Latest 4M GPU experiments
 
-[Unified memory results and reproduction](UNIFIED.md) cover **90.33% on 40 hash-matched development inputs** and 92.13% including 25 local variants. A blinded four-family check scored 81.67%. The learned reader uses external text retrieval and a short KV cache. The complete 65-prompt SGF comparison remains open.
+The [unified reader](UNIFIED.md) scored **83.87% on a new 65-prompt holdout** at nominal 4M length, below the 90% target. It scored 90.33% on 40 hash-matched development inputs and 92.13% including 25 local variants. The learned reader uses external text retrieval and a short KV cache. The complete 65-prompt SGF comparison remains open.
 
 ### Ask questions about your own file
 
 After installing the requirements and running `python setup_data.py`, start `python ask_memory.py your-file.txt`. Enter one question per line after setup. Each response includes retrieved tokens, cache bytes and latency. The document index lasts for the session. Each question is independent. The default reader loads the MiniLM ranker on its first large prose query. Use `--policy fast` for title search without this model. Use UTF-8 plain text with paragraph breaks. Use trusted documents, since the source is included in the language model prompt. Very long lines and repeated paragraphs can lose information during compression.
+
+For a collection of short records with a title on the first line and a blank line between records, try `--policy edge` or compare with `--policy bm25`. Both use up to three passages of 180 tokens each. Edge supports up to 65,536 records per index. Its disk accounting includes the small resident length array. The CLI reports bytes for this combined index. It does not measure total process memory.
+
+For prose with repeated subject terms try `--policy coverage`. This experimental setting keeps a larger directory. Only passage coverage has been evaluated for this option.
 
 ## Earlier 4M experiments
 

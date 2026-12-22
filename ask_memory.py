@@ -13,16 +13,27 @@ from reuse import clock,feed
 from memory_prompt import direct_head,evidence_prompt
 from unified import Ranker,Unified
 
+POLICIES = ('neural','coverage','lexical','fast','edge','bm25')
+
 
 class Reader:
     def __init__(self,model,text,policy='neural',compact=False):
-        if policy not in ('neural','lexical','fast'):
+        if policy not in POLICIES:
             raise ValueError(policy)
+        if not text.strip():
+            raise ValueError('Empty source document')
+        if compact and policy in ('coverage','edge','bm25'):
+            raise ValueError('Compact mode is available with neural, lexical or fast retrieval')
         self.model = model
         self.policy = policy
         self.compact = compact
         start = clock()
-        self.index = Unified(text,'compact' if compact else True)
+        if policy in ('edge','bm25'):
+            from doc_memory import ParagraphMemory,BM25
+            self.index = (ParagraphMemory if policy=='edge' else BM25)(text)
+        else:
+            mode = 'coverage' if policy=='coverage' else 'compact' if compact else True
+            self.index = Unified(text,mode)
         self.prefix = model.cache(full=True)
         head = direct_head(model)
         feed(model,self.prefix,head)
@@ -43,8 +54,11 @@ class Reader:
         model = self.model
         start = clock()
         index = self.index
-        rank = self.ranker if self.policy=='neural' and index.layout=='prose' and not index.small else None
-        evidence = index.retrieve(model,question,rank,fast=self.policy=='fast')
+        rank = self.ranker if self.policy in ('neural','coverage') and index.layout=='prose' and not index.small else None
+        if self.policy in ('edge','bm25'):
+            evidence = index.retrieve(model,question)
+        else:
+            evidence = index.retrieve(model,question,rank,fast=self.policy=='fast')
         evidence = evidence_prompt(model,index.layout,evidence,self.compact)
         retrieved = clock()
         cache = branch(self.prefix)
@@ -62,7 +76,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('text',type=Path,help='Local UTF-8 plain text')
     parser.add_argument('--device',default='cuda' if torch.cuda.is_available() else 'cpu')
-    parser.add_argument('--policy',choices=['neural','lexical','fast'],default='neural')
+    parser.add_argument('--policy',choices=POLICIES,default='neural')
     parser.add_argument('--compact',action='store_true')
     parser.add_argument('--limit',type=int,default=128)
     args = parser.parse_args()

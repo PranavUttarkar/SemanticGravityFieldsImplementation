@@ -128,5 +128,5 @@ if __name__=='__main__':
     if '--prepare' in sys.argv:
         prepare()
         sys.argv.remove('--prepare')
-    for name in sys.argv[1:] or ('raw','offset','learn','blind','sparse'):
+    for name in sys.argv[1:] or ('raw','offset','learn','blind','compact','holdout','sparse','sink'):
         sparse(name) if name in ('sparse','sink') else verify(name)

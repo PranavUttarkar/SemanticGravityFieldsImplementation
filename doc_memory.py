@@ -13,8 +13,8 @@ from unified import paragraphs
 def documents(body):
     for para in paragraphs(body):
         if para.strip():
-            # Strip the repeated record label from this formatted collection.
-            yield para.partition('\n')[2]
+            # The shared evaluation collection uses an optional record label.
+            yield para.removeprefix('Entry\n')
 
 
 def render(model,hits):
@@ -25,6 +25,10 @@ def render(model,hits):
 
 
 class BM25:
+    layout = 'prose'
+    small = ''
+    bytes = reads = reranked = 0
+
     def __init__(self,body):
         self.db = sqlite3.connect('')
         self.db.execute('PRAGMA cache_size=-1024')
@@ -63,6 +67,9 @@ def titles(text):
 class ParagraphMemory(Packed):
     """Postings identify passages individually. The payload is compressed in groups."""
     group = 12
+    layout = 'prose'
+    small = ''
+    bytes = reranked = 0
     def __init__(self,body):
         self.file = tempfile.TemporaryFile()
         offsets = array('Q',[0])

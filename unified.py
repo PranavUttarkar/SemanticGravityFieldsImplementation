@@ -152,7 +152,8 @@ class Unified:
             text = itertools.chain(prefix,text) if length>2400 else ''.join(prefix)
         if isinstance(text,str) and len(text)<=2400:
             self.small = text
-        self.store = Packed(text)
+        self.coverage = learn=='coverage' and self.layout=='prose'
+        self.store = Packed(text,retain_common=self.coverage)
         self.disk = self.store.disk
         self.n = self.store.n
         self.bytes = len(self.header.encode())+len(self.small.encode())+len(self.view.encode())
@@ -188,7 +189,7 @@ class Unified:
         weights = {}
         for term in sorted(terms):
             ids = self.store.candidates(term)
-            if not len(ids):
+            if not len(ids) or self.coverage and len(ids)>.8*self.n:
                 continue
             weight = math.log1p(self.n/len(ids))
             weights[term] = weight
