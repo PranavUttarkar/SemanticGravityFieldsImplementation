@@ -34,19 +34,24 @@ def generate(task):
 
 if __name__=='__main__':
     mode, = sys.argv[1:]
-    assert mode in ('suite','sparse','fresh','sink','learn','blind','shared','compact')
+    assert mode in ('suite','sparse','fresh','sink','learn','blind','shared','compact','paragraph')
     if mode=='blind':
         SEED = 9042719
     os.environ['TOKENIZERS_PARALLELISM'] = 'false'
     execute('-m','pip','install','-q','onnxruntime','wonderwords==3.0.1')
-    execute('setup_data.py',*(['--qa','--essays'] if mode in ('suite','learn','compact') else ['--qa'] if mode in ('fresh','blind','shared') else []))
+    data = ['--qa','--essays'] if mode in ('suite','learn','compact') else [] if mode in ('sink','sparse') else ['--qa']
+    execute('setup_data.py',*data)
     from unified import Ranker
     from fanout import run,ledger,reveal,chat,Gemma,score,digest,rows
     from transfer import links,questions
     from contextlib import ExitStack
-    ranker = Ranker()
     model = Gemma(device='cuda')
     model.generate(model.cache(full=True),chat(model),2)
+    if mode=='paragraph':
+        from paragraph_trial import evaluate
+        evaluate(model)
+        raise SystemExit(0)
+    ranker = Ranker()
     if mode=='shared':
         from shared_qa import evaluate
         evaluate(model,ranker)

@@ -10,6 +10,17 @@ class Reader:
 
 
 class UnifiedTests(unittest.TestCase):
+    def test_paragraph_control(self):
+        from doc_memory import BM25, ParagraphMemory
+        body = '\n\n'.join('Entry\nRecord '+str(i)+'\nA document about item'+str(i) for i in range(131))
+        for cls in (BM25,ParagraphMemory):
+            index = cls(body)
+            try:
+                for i in [0,11,12,129,130]:
+                    self.assertIn('item'+str(i),''.join(index.retrieve(Reader(),'Where is item'+str(i)+'?')))
+            finally:
+                index.close()
+
     def test_staged_normalization(self):
         for n in (1199,1200,1201,16381,16382,32768):
             text = '  '+('g'*n)+' \t\n   café\u2007🍰   '+(' '*17000)

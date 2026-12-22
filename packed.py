@@ -39,6 +39,9 @@ class Packed:
             self.file.write(zlib.compress(page,1))
             offsets.append(self.file.tell())
         self.n = len(offsets)-1
+        self._directory(offsets,postings)
+
+    def _directory(self,offsets,postings):
         entries = np.frombuffer(postings,dtype=np.uint64)
         entries.sort()
         buckets = (entries>>24).astype(np.int32)

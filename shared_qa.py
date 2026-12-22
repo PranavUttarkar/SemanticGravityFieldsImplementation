@@ -46,7 +46,7 @@ def corpus(model):
     return body,n,set(chosen)
 
 
-def reveal(chosen):
+def reveal(chosen,alternate=False):
     # Support eligibility is used by the evaluator only. It is not stored
     # in the retrieval index or in the question seen by the model.
     squad,hot = sources()
@@ -56,10 +56,16 @@ def reveal(chosen):
             for q in p['qas']:
                 if not q['is_impossible']:
                     eligible.append((q['question'],[a['text'] for a in q['answers']]))
-    rng = random.Random(SEED+1)
-    single = rng.sample(eligible[300:2250],24)
+    rng = random.Random(SEED+(2 if alternate else 1))
+    cohort = slice(2350,4900) if alternate else slice(300,2250)
+    if alternate:
+        # Exclude every question index previously sampled for the RULER blind set.
+        excluded = set(random.Random(9042719).sample(range(2500,5900),16))
+        eligible = [x for i,x in enumerate(eligible) if i not in excluded]
+        hot = [x for i,x in enumerate(hot) if i not in excluded]
+    single = rng.sample(eligible[cohort],24)
     multi = []
-    for d in hot[300:2250]:
+    for d in hot[cohort]:
         docs = {t:(clean(t),clean(''.join(ss))) for t,ss in d['context']}
         if all(docs.get(t) in chosen for t,_ in d['supporting_facts']):
             multi.append((d['question'],[d['answer']]))
