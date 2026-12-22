@@ -42,7 +42,7 @@ if __name__=='__main__':
     repeat = mode=='repeat'
     if repeat:
         mode = 'cascade'
-    assert mode in ('suite','sparse','fresh','sink','learn','blind','shared','compact','paragraph','holdout','pages','cascade','budget','natural4')
+    assert mode in ('suite','sparse','fresh','sink','learn','blind','shared','compact','paragraph','holdout','pages','cascade','budget','natural4','second')
     if mode=='cascade':
         SEED = REPEAT if repeat else CASCADE
     if mode=='holdout':
@@ -69,9 +69,9 @@ if __name__=='__main__':
         from page_trial import evaluate
         evaluate(model,budget=True)
         raise SystemExit(0)
-    if mode=='pages':
+    if mode in ('pages','second'):
         from page_trial import evaluate
-        evaluate(model)
+        evaluate(model,second=mode=='second')
         raise SystemExit(0)
     if mode=='paragraph':
         from paragraph_trial import evaluate

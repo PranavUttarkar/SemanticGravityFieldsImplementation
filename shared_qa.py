@@ -22,11 +22,11 @@ def clean(s):
     return ' '.join(s.split())
 
 
-def corpus(model):
+def corpus(model,seed=SEED):
     squad,hot = sources()
     docs = {(clean(t),clean(''.join(ss))) for d in hot for t,ss in d['context']}
     other = sorted(docs)
-    rng = random.Random(SEED)
+    rng = random.Random(seed)
     rng.shuffle(other)
     base = sorted({(clean(d['title'].replace('_',' ')),clean(p['context']))
                    for d in squad for p in d['paragraphs']})
