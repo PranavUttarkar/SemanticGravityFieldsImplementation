@@ -28,3 +28,14 @@ if __name__=='__main__':
         else:
             for f in ['tokenizer.json','onnx/encoder_model_quantized.onnx','onnx/decoder_model_quantized.onnx']:
                 fetch('Xenova/flan-t5-'+name+'/resolve/'+MODELS[name]+'/'+f,ROOT/name/f)
+
+
+def dialogue():
+    import json
+    path = ROOT/'dream.json'
+    if not path.exists():
+        ROOT.mkdir(exist_ok=True,parents=True)
+        subprocess.run(['curl','-fsSL','--retry','2',
+            'https://raw.githubusercontent.com/nlpdata/dream/bb64644c209cb6497bb9e13244fbf220c900a740/data/test.json',
+            '-o',str(path)],check=True)
+    return json.loads(path.read_text(encoding='utf8'))

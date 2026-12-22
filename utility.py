@@ -75,8 +75,13 @@ def match(db,q,opts):
 
 def cases(name,n,coverage=.65):
     import pyarrow.parquet as pq
-    raw = pq.read_table(ROOT/(name+'.parquet')).to_pylist()
-    records = [unpack(name,r) for r in raw]
+    if name=='dream':
+        from utility_data import dialogue
+        records = [(r['question'],r['choice'],r['choice'].index(r['answer']),' '.join(lines))
+                   for lines,qs,_ in dialogue() for r in qs if r['answer'] in r['choice']]
+    else:
+        raw = pq.read_table(ROOT/(name+'.parquet')).to_pylist()
+        records = [unpack(name,r) for r in raw]
     docs = sorted({clean(r[3]) for r in records if clean(r[3])})
     kept = [s for s in docs if int(digest('bank91'+s)[:8],16)/2**32<coverage]
     db = bank(kept)
@@ -143,12 +148,15 @@ def measure(reader,case,j):
         p = np.exp(z-z.max())
         p /= p.sum()
         row[key] = dict(ok=int(z.argmax()==y),prob=round(float(p[y]),6),tokens=n,ms=round(ms,4))
+    if getattr(reader,'hard_choice',False):
+        for arm in ('on','off'):
+            del row[arm]['prob']
     return row
 
 
 def run(reader_name,reader,domains,root=Path('results')):
     for domain in domains:
-        n = 1200 if domain=='science' else 256
+        n = {'science':1200,'dream':576}.get(domain,256)
         with (root/('utility_'+reader_name+'_'+domain+'.jsonl')).open('w') as f:
             for j,case in enumerate(cases(domain,n)):
                 r = measure(reader,case,j)
