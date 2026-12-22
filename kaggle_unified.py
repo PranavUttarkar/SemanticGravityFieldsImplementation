@@ -12,6 +12,7 @@ N = 4194304
 SEED = 1596731
 HOLDOUT = 98471503
 CASCADE = 57134291
+REPEAT = 72982153
 
 
 def execute(*args):
@@ -38,9 +39,12 @@ def generate(task):
 
 if __name__=='__main__':
     mode, = sys.argv[1:]
+    repeat = mode=='repeat'
+    if repeat:
+        mode = 'cascade'
     assert mode in ('suite','sparse','fresh','sink','learn','blind','shared','compact','paragraph','holdout','pages','cascade','budget')
     if mode=='cascade':
-        SEED = CASCADE
+        SEED = REPEAT if repeat else CASCADE
     if mode=='holdout':
         SEED = HOLDOUT
     if mode=='blind':
@@ -103,6 +107,8 @@ if __name__=='__main__':
                 for task,job in jobs.items():
                     job.result()
                     group = mode if transfer else 'essay' if task in ESSAY else 'matched'
+                    if repeat:
+                        group = 'repeat'
                     root = f'runs/transfer-{SEED}' if transfer else 'runs'
                     if mode=='fresh' and task.startswith('qa'):
                         root += '-qa2300'
