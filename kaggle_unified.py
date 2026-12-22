@@ -38,7 +38,7 @@ def generate(task):
 
 if __name__=='__main__':
     mode, = sys.argv[1:]
-    assert mode in ('suite','sparse','fresh','sink','learn','blind','shared','compact','paragraph','holdout','pages','cascade')
+    assert mode in ('suite','sparse','fresh','sink','learn','blind','shared','compact','paragraph','holdout','pages','cascade','budget')
     if mode=='cascade':
         SEED = CASCADE
     if mode=='holdout':
@@ -55,6 +55,12 @@ if __name__=='__main__':
     from contextlib import ExitStack
     model = Gemma(device='cuda')
     model.generate(model.cache(full=True),chat(model),2)
+    if mode=='budget':
+        from sparse_pages import evaluate
+        evaluate(model)
+        from page_trial import evaluate
+        evaluate(model,budget=True)
+        raise SystemExit(0)
     if mode=='pages':
         from page_trial import evaluate
         evaluate(model)

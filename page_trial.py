@@ -6,14 +6,14 @@ from shared_qa import corpus,sources,clean
 from clean import digest
 from reference import score
 from doc_memory import BM25,render
-from learned_pages import LearnedPages,ROOT
+from learned_pages import LearnedPages,ROOT,select_budget
 
 METHODS = ['bm25','edge','seed','linked']
 COUNT = 40
 WEIGHTS = sum((ROOT/(s+'.npz')).stat().st_size for s in ('seed','linked'))
 
 
-def reveal(chosen,dev=False):
+def reveal(chosen,dev=False,large=False):
     squad,hot = sources()
     used = {r['question_hash'] for s in ('shared','paragraph','learn','blind','holdout','offset')
             for r in map(json.loads,Path('results/unified_'+s+'.jsonl').read_text().splitlines())}
@@ -38,6 +38,8 @@ def reveal(chosen,dev=False):
     rng.shuffle(single)
     rng.shuffle(multi)
     group = slice(COUNT,COUNT+200) if dev else slice(COUNT)
+    if large:
+        group = slice(COUNT+200,COUNT+1200)
     return [case for pair in zip(single[group],multi[group]) for case in pair]
 
 
@@ -51,14 +53,14 @@ def rank(store,q,method):
         return store.rank(q)
     if method=='edge':
         return store.rank(q,True)
-    return [s for s,_ in store.select(q,method=='linked')[:3]]
+    return select_budget(store.select(q,method!='seed'),method=='adaptive')
 
 
 def metrics(answer,refs):
     return dict(score=score('qa',answer,refs),em=int(normalize(answer) in map(normalize,refs)))
 
 
-def evaluate(model):
+def evaluate(model,budget=False):
     import torch
     from hybrid import branch,retained
     from reuse import clock,feed
@@ -78,10 +80,12 @@ def evaluate(model):
             store = cls(body)
             stores[name] = store,clock()-start+overhead
             print('sealed',name,store.disk,flush=True)
-        with open('/kaggle/working/pages.jsonl','x') as f:
+        methods = ['linked','adaptive'] if budget else METHODS
+        output = 'budget' if budget else 'pages'
+        with open('/kaggle/working/'+output+'.jsonl','x') as f:
             for i,(q,refs,gold) in enumerate(reveal(chosen)):
                 tail = model.ids('\n'+q+'<turn|>\n<|turn>model\n')
-                for method in METHODS[i%4:]+METHODS[:i%4]:
+                for method in methods[i%len(methods):]+methods[:i%len(methods)]:
                     store,setup = stores['bm25' if method=='bm25' else 'pages']
                     before = torch.cuda.memory_allocated()
                     torch.cuda.reset_peak_memory_stats()
@@ -95,7 +99,7 @@ def evaluate(model):
                     total = clock()-start
                     r = dict(task='hotpot' if i%2 else 'squad',index=i,method=method,source=sha,actual=n,
                              question_hash=digest(q),support=int(gold<=set(hits)),answer=answer,
-                             setup=setup,lookup=lookup,total=total,disk=store.disk+(WEIGHTS if method in METHODS[2:] else 0),
+                             setup=setup,lookup=lookup,total=total,disk=store.disk+(WEIGHTS if method in ('seed','linked','adaptive') else 0),
                              resident=retained(prefix),active=retained(cache),evidence=len(ids),
                              peak_delta=torch.cuda.max_memory_allocated()-before,**metrics(answer,refs))
                     print(json.dumps(r),file=f,flush=True)
@@ -117,11 +121,12 @@ def audit(path=None):
     pages,bm25 = LearnedPages(body),BM25(body)
     cases = reveal(chosen,dev=not path)
     print(n,len(cases),pages.disk,bm25.disk,flush=True)
+    methods = ['linked','adaptive'] if path and 'budget' in str(path) else METHODS
     if path:
         rows = list(map(json.loads,Path(path).read_text(encoding='utf8').splitlines()))
         data = {(r['method'],r['index']):r for r in rows}
-        assert len(rows)==len(data)==len(cases)*len(METHODS)
-    for method in METHODS:
+        assert len(rows)==len(data)==len(cases)*len(methods)
+    for method in methods:
         support = []
         for i,(q,refs,gold) in enumerate(cases):
             hits = rank(bm25 if method=='bm25' else pages,q,method)

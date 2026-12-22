@@ -6,7 +6,7 @@ import re
 from statistics import mean
 import sys
 import subprocess
-from kaggle_unified import MATCHED,ESSAY,N,HOLDOUT
+from kaggle_unified import MATCHED,ESSAY,N,HOLDOUT,CASCADE
 from clean import digest
 from reference import rows,score
 
@@ -18,11 +18,11 @@ def load(name):
 
 def prepare():
     """Regenerate missing inputs while preserving previous transfer offsets."""
-    for split in ('learn','offset','blind','holdout'):
-        for task in (MATCHED+ESSAY if split in ('learn','holdout') else MATCHED[:4]):
+    for split in ('learn','offset','blind','holdout','cascade'):
+        for task in (MATCHED+ESSAY if split in ('learn','holdout','cascade') else MATCHED[:4]):
             extra = []
-            if split=='holdout':
-                extra = ['--transfer-seed',str(HOLDOUT),'--spread','--spread-start','5000']
+            if split in ('holdout','cascade'):
+                extra = ['--transfer-seed',str(HOLDOUT if split=='holdout' else CASCADE),'--spread','--spread-start','5000']
             if split=='offset':
                 extra = ['--transfer-seed','1596731','--qa-offset','2300']
             if split=='blind':
@@ -36,7 +36,7 @@ def prepare():
 
 
 def inputs(name,task):
-    root = dict(offset='runs/transfer-1596731',blind='runs/transfer-9042719',holdout=f'runs/transfer-{HOLDOUT}').get(name,'runs')
+    root = dict(offset='runs/transfer-1596731',blind='runs/transfer-9042719',holdout=f'runs/transfer-{HOLDOUT}',cascade=f'runs/transfer-{CASCADE}').get(name,'runs')
     if name=='offset' and task.startswith('qa'):
         root += '-qa2300'
     return Path(root,str(N),task,'validation.jsonl')
@@ -47,9 +47,11 @@ def verify(name):
     by_key = {(r['task'],r['index'],r['method']):r for r in data}
     assert len(data)==len(by_key)
     official = {(r['task'],r['index']):r for r in rows() if r['length']==N}
-    original = name not in ('blind','offset','holdout')
-    tasks = MATCHED+ESSAY if original or name=='holdout' else MATCHED[:4]
-    prior = {r['source'] for split in ('learn','offset','blind') for r in load(split)} if name=='holdout' else set()
+    original = name not in ('blind','offset','holdout','cascade')
+    tasks = MATCHED+ESSAY if original or name in ('holdout','cascade') else MATCHED[:4]
+    earlier = ['learn','offset','blind']+(['holdout'] if name=='cascade' else [])
+    prior = {r['source'] for split in earlier for r in load(split)} if name in ('holdout','cascade') else set()
+    old_questions = {r['question_hash'] for split in earlier for r in load(split)} if name=='cascade' else set()
     totals = defaultdict(list)
     for task in tasks:
         exact = []
@@ -59,6 +61,8 @@ def verify(name):
                 assert item['index']==i and i<n
                 sha = digest(item['input'])
                 assert sha not in prior
+                if task.startswith('qa'):
+                    assert digest(item['input'].rpartition('\n')[-1]) not in old_questions
                 matched = original and task in MATCHED
                 if matched:
                     assert sha==official[task,i]['input_sha256']

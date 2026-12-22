@@ -49,6 +49,8 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
     frozen = {}
     if sparse:
         ids = model.ids(body)
+        if learn=='cascade' and body.count('\n\n')>64:
+            ids = model.ids('Use the excerpts to answer the final question. Give the shortest complete answer in the original wording. Preserve names and numbers.\n')+ids
         for mode in (('sink',) if sparse=='sink' else ('sink','quest')):
             start = clock()
             cache = model.cache(Config(anchor=4,window=508,wells=0),full=mode=='quest')
@@ -62,11 +64,10 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
             frozen[mode] = (cache,clock()-start,len(head)+len(ids))
         del ids
     start = clock()
-    learned = unified and learn=='cascade' and body.count('\n\n')>64
+    learned = unified and learn=='cascade'
     if learned:
-        from learned_pages import LearnedPages,ROOT
-        index = LearnedPages(body)
-        index.disk += sum((ROOT/(s+'.npz')).stat().st_size for s in ('seed','linked'))
+        from learned_pages import cascade_index,cascade_evidence
+        index = cascade_index(body)
     elif unified:
         from unified import Unified
         index = Unified(body,learn)
@@ -93,7 +94,7 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
     for i,(question,refs) in enumerate(reveal_fn()):
         tail = model.ids('\n'+question+'<turn|>\n<|turn>model\n')
         methods = list(frozen)
-        if fast:
+        if fast or learned and sparse:
             methods = methods[i%len(methods):]+methods[:i%len(methods)]
         elif i%2:
             methods.reverse()
@@ -108,17 +109,12 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
             start = clock()
             cache = branch(prefix)
             if learned and indexed_arm:
-                from doc_memory import render
-                evidence = (index.retrieve(model,question) if method=='unified'
-                            else render(model,index.rank(question,True)))
-                evidence = model.ids('Use the excerpts to answer the final question. Give the shortest complete answer in the original wording. Preserve names and numbers.\n')+evidence
+                evidence = cascade_evidence(index,model,question,edge=method=='lexical')
             elif unified:
                 evidence = index.retrieve(model,question,unified if method=='unified' else None,
                                           fast=method=='fast') if indexed_arm else []
             else:
                 evidence = index.retrieve(model,question) if indexed_arm and (adaptive or not enhanced) else []
-            if learn=='cascade' and index.small:
-                evidence += model.ids('\nFollow each reference through to the end. When listing items include the starting item, all intermediate items and the last item in source order. Separate them with spaces.\n')
             if learn and indexed_arm and not learned:
                 evidence = evidence_prompt(model,index.layout,evidence,learn=='compact')
             if enhanced and not adaptive:

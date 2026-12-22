@@ -13,7 +13,7 @@ from reuse import clock,feed
 from memory_prompt import direct_head,evidence_prompt
 from unified import Ranker,Unified
 
-POLICIES = ('neural','coverage','lexical','fast','edge','bm25')
+POLICIES = ('neural','coverage','lexical','fast','edge','bm25','cascade','budget')
 
 
 class Reader:
@@ -22,13 +22,16 @@ class Reader:
             raise ValueError(policy)
         if not text.strip():
             raise ValueError('Empty source document')
-        if compact and policy in ('coverage','edge','bm25'):
+        if compact and policy in ('coverage','edge','bm25','cascade','budget'):
             raise ValueError('Compact mode is available with neural, lexical or fast retrieval')
         self.model = model
         self.policy = policy
         self.compact = compact
         start = clock()
-        if policy in ('edge','bm25'):
+        if policy in ('cascade','budget'):
+            from learned_pages import cascade_index
+            self.index = cascade_index(text)
+        elif policy in ('edge','bm25'):
             from doc_memory import ParagraphMemory,BM25
             self.index = (ParagraphMemory if policy=='edge' else BM25)(text)
         else:
@@ -55,11 +58,15 @@ class Reader:
         start = clock()
         index = self.index
         rank = self.ranker if self.policy in ('neural','coverage') and index.layout=='prose' and not index.small else None
-        if self.policy in ('edge','bm25'):
+        if self.policy in ('cascade','budget'):
+            from learned_pages import cascade_evidence
+            evidence = cascade_evidence(index,model,question,adaptive=self.policy=='budget')
+        elif self.policy in ('edge','bm25'):
             evidence = index.retrieve(model,question)
         else:
             evidence = index.retrieve(model,question,rank,fast=self.policy=='fast')
-        evidence = evidence_prompt(model,index.layout,evidence,self.compact)
+        if self.policy not in ('cascade','budget'):
+            evidence = evidence_prompt(model,index.layout,evidence,self.compact)
         retrieved = clock()
         cache = branch(self.prefix)
         feed(model,cache,evidence)

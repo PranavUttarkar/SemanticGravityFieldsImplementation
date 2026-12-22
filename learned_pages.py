@@ -11,6 +11,36 @@ from unified import paragraphs
 ROOT = Path(__file__).resolve().parent/'weights'
 
 
+def model_bytes():
+    return sum((ROOT/(s+'.npz')).stat().st_size for s in ('seed','linked'))
+
+
+def select_budget(hits,adaptive=False):
+    return [s for j,(s,v) in enumerate(hits[:3]) if not adaptive or j==0 or v>=-2.2]
+
+
+def cascade_index(body):
+    if body.count('\n\n')>64:
+        index = LearnedPages(body)
+        index.disk += model_bytes()
+        return index
+    from unified import Unified
+    return Unified(body,'cascade')
+
+
+def cascade_evidence(index,model,q,edge=False,adaptive=False):
+    if isinstance(index,LearnedPages):
+        if edge:
+            hits = index.rank(q,True)
+        else:
+            hits = select_budget(index.select(q),adaptive)
+        return model.ids('Use the excerpts to answer the final question. Give the shortest complete answer in the original wording. Preserve names and numbers.\n')+render(model,hits)
+    evidence = index.retrieve(model,q)
+    if index.small:
+        evidence += model.ids('\nFollow each reference through to the end. When listing items include the starting item, all intermediate items and the last item in source order. Separate them with spaces.\n')
+    return evidence
+
+
 class Trees:
     """Evaluate compact numeric CART ensembles without the training runtime."""
     def __init__(self,name):
