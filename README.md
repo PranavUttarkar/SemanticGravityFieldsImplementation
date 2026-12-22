@@ -16,6 +16,8 @@ If you could read a library once, what would you keep and how would you file it 
 
 ### Current evidence
 
+[Can synthetic practice teach a tiny model to find the second passage?](BINDING.md) A 1,121-parameter ranker trained on synthetic links recovered all evidence in its top three results for 97 of 131 additional HotpotQA questions after indexing 4.19M tokens. BM25 recovered 48 and supervised trees recovered 94. The difference from the trees was inconclusive, and the tiny ranker lost on SQuAD. This measures passage retrieval before generation.
+
 The [active memory study](ACTIVE.md) asks whether an inspection that corrects one record should also change future filing rules. In a simulated drifting catalog, separating immediate corrections from longer-term updates raised decision accuracy from 90.73% to 95.52% on the same 512 checks. A local consistency rule reached 97.41%. This is an experiment in memory maintenance, independent of language generation.
 
 Our [learned reader](CASCADE.md) averaged **92.74% across 130 fresh nominal 4M RULER prompts**. Strict answer matching scored 80%. In a separate 4,194,386-token QA test it reached **52/80** versus **11/80** for a local streaming cache, taking 61 versus 1,963 seconds including setup. The reader uses a short KV cache and a growing external index. It did not win every memory or latency measure.
