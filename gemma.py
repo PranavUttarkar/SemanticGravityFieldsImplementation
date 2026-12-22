@@ -49,6 +49,10 @@ class Gemma:
     def feed(self, cache, ids, logits=True):
         ids_t = torch.tensor(ids, device=self.device)
         keep = torch.tensor([self.useful(t) for t in ids], device=self.device)
+        return self.feed_tensor(cache,ids_t,keep,logits)
+
+    @torch.inference_mode()
+    def feed_tensor(self, cache, ids_t, keep, logits=True):
         w = self.w
         emb = w['embed_tokens.weight']
         x = emb[ids_t] * math.sqrt(1536)

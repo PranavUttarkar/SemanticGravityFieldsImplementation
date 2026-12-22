@@ -53,7 +53,11 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
         for mode in (('sink',) if sparse=='sink' else ('sink','quest')):
             start = clock()
             cache = model.cache(Config(anchor=4,window=508,wells=0),full=mode=='quest')
-            feed(model,cache,head+ids)
+            if sparse=='sink':
+                from streaming_graph import prefill
+                prefill(model,cache,head+ids)
+            else:
+                feed(model,cache,head+ids)
             if mode=='quest':
                 page_cache(model,cache)
             frozen[mode] = (cache,clock()-start,len(head)+len(ids))
