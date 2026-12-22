@@ -1,0 +1,71 @@
+# Unified text memory at 4M
+
+**The learned reader reaches 90.33% on the 40 prompts that match the SGF archive.** The other 25 prompts are essay variants. On all 65 local prompts the same configuration scores 92.13%. The full paper result remains unreplicated. The [SGF paper](https://arxiv.org/pdf/2612.17084) reports 82.4 on all 13 families with a different method. The [archive](https://www.semgrav.ai/research/fixed-memory-long-context) scores 72.08 on the identical 40.
+
+The 40 cases are development data. They measure progress on those examples. They cannot establish a new state of the art. The best independent evidence is the separate 48-input evaluation below.
+
+## What is actually stored
+
+[Unified](unified.py) ingests the body before the final question. It builds [compressed text pages](packed.py), a lossy directory of page postings, and small previews. It removes duplicate lines or paragraphs, making this particularly effective on repeated synthetic noise. The representation loses order and multiplicity in those layouts. Disk use grows with source diversity. The original body stays in the evaluation process for scoring and generating delayed questions. Retrieval has no access to it.
+
+* Short records use verified lexical lookup and a second hop via rare terms. Compact documents go directly to Gemma.
+* Prose uses overlapping passages. Titled paragraphs get a normalized title key. The CPU [MiniLM cross-encoder](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2) scores up to 24 initial passages, then up to 12 more reached by links from two seeds. Title keys and coverage affect the ranking. The lexical arm shares the store and direct title search. The paired difference includes second-hop expansion.
+* Long uninterrupted streams use windows around rare query terms or a learned sample. [Fast memory](fast_memory.py) trains a sparse linear map on one half to reconstruct signed features on the other, then reverses the halves. Good predictions are sampled more often, in source order. The sampler has a strong recurrence bias. It receives no question, labels, number of requested answers or task identifier. There is no top-frequency answer list, exact counter, variable solver or answer parser. The raw baseline uses different routing and no learned sample. The change is a package comparison.
+* Gemma 4 E2B IT generates every answer greedily. It reuses a system prefix and builds ordinary KV for selected evidence and the question. This is external retrieval with a short active cache. The learned reader does not maintain SGF wells or prefill the full source through Gemma. The earlier [field ablation](FRONTIER.md) found no score gain.
+
+## Results
+
+Kaggle T4, nominal 4,194,304-token bucket. RULER lengths include generation allowance and can undershoot the target. For example the shortest matched item has a generator length of 3,944,712. Each original family has five prompts. All means use the [same scorer](reference.py), substring recall for lists and any acceptable substring for QA. Extra answers can go unpenalized. Archived SGF uses its published scores. Our scorer yields 71.58 on those SGF answers because of one common-word discrepancy.
+
+| Family | SGF archive | Raw v28 | Learned v32 | Blind v33 |
+|---|---:|---:|---:|---:|
+| QA 1 | 80 | 60 | 100 | 75 |
+| QA 2 | 40 | 60 | 80 | 62.50 |
+| Common words | 38 | 0 | 80 | 97.50 |
+| Frequent words | 86.67 | 93.33 | 86.67 | 91.67 |
+| Variable tracking | 32 | 76 | 76 | — |
+| Single needle in noise | 100 | 100 | 100 | — |
+| Multikey number | 100 | 100 | 100 | — |
+| Multikey UUID | 100 | 100 | 100 | — |
+| **Matched eight-family mean** | **72.08** | **73.67** | **90.33** | — |
+| Five local essay families | — | 96 | 95 | — |
+| **Mixed 13-family mean** | — | **82.26** | **92.13** | — |
+
+The learned reader got 100, 100, 80, 95 and 100 on the local single-number, single-UUID, multikey, multiquery and multivalue essays. Repeating full NLTK sentence segmentation on the first local single-number, single-UUID, multikey and multivalue examples gave identical text to our fast path and still failed archive hashes. The original missing source or generator difference is unresolved.
+
+The blind test uses 16 nonadjacent questions per QA dataset and eight inputs per word task with seed 9042719. The equal-family mean is **81.67%**. The lexical arm gets 12/16 and 9/16 on QA versus 12/16 and 10/16 learned. The learned arm wins four QA cases and loses three. Mean QA time after setup rises from 1.14 to 2.68 s. The separate offset-2300 run gets 3/5 and 1/5 learned versus 5/5 and 2/5 lexical. Its word inputs repeat an earlier seed. The evidence for paying for neural reranking is weak.
+
+## Sparse attention controls
+
+Each synthetic source is sealed once and queried eight times with fresh branches. A single-key or two-key parcel query requires direct lookup. A shuffled archive-to-depot-to-code query needs a join. The strict metric requires exactly the reference multiset of decimal sequences, ignoring formatting. Times are synchronized wall seconds for one setup plus eight answers. Bytes below are decimal MB for retained GPU state and index file separately.
+
+| Source tokens | Policy | Strict | Recall % | Seconds | GPU MB | Disk MB |
+|---|---|---:|---:|---:|---:|---:|
+| 32,791 | Sink | 0/8 | 0 | 19.39 | 9.43 | 0 |
+| 32,791 | Quest | 1/8 | 31.25 | 29.38 | 220.90 | 0 |
+| 32,791 | Unified | 8/8 | 100 | 6.34 | 1.29 | 0.29 |
+| 55,264 | Sink | 0/8 | 0 | 30.38 | 9.43 | 0 |
+| 55,264 | Quest | 0/8 | 0 | 58.04 | 367.67 | 0 |
+| 55,264 | Unified | 8/8 | 100 | 3.90 | 1.29 | 0.31 |
+| 4,194,329 | Unified | 8/8 | 100 | 7.40 | 1.29 | 3.57 |
+| 4,204,418 | Unified | 8/8 | 100 | 4.96 | 1.29 | 3.86 |
+
+These are local PyTorch implementations. The [Quest](https://arxiv.org/abs/2406.10774) mechanism uses 16-token page extrema and at most 512 selected tokens per global head at single-token decode. Prefill and question blocks use dense global attention. The implementation recomputes rotations and lacks the authors' optimized kernels. The streaming control retains four sinks and 508 recent global positions with 128-token prefill chunks. Both preserve Gemma's local layers. The 4M dense Quest backing KV exceeds a single T4. No Quest time at 4M is inferred. The index wins on setup and retained GPU memory in these synthetic trials. On the 32K ledger the average query alone takes 0.783 s versus 0.491 s sink and 0.750 s Quest. Exact identifiers favor lexical retrieval. Timings exclude sparse input tokenization, model loading, source construction and evaluation. These are latency measurements, not FLOP or energy measurements.
+
+Across the 40 matched learned cases, median index storage is 2.88 MB, median active GPU cache is 6.41 MB and median incremental GPU peak during a query is 24.71 MB. Maxima are 11.19, 11.20 and 35.96 MB. Retained GPU state counts the 70-token system prefix. It excludes the model, CPU runtime, previews, OS page cache, and working allocations. MiniLM adds 23.2 MB of serialized CPU weights and is loaded even on record tests where it is idle. The float sampler alone allocates a temporary 120 MiB weight table. Total system peak memory has not been shown superior.
+
+## Reproduction
+
+Install [dependencies](requirements.txt). Kaggle launchers use a fresh checkout with internet, a T4 and write JSONL to /kaggle/working. Run python kaggle_unified.py followed by the mode. Each run downloads the pinned model and checks data. The archive records below preserve successful executions.
+
+| Kaggle | Mode | Commit | Output |
+|---|---|---|---|
+| 28 | suite | 86af0e6 | [raw](results/unified_raw.jsonl) |
+| 29 | sparse | 86af0e6 | [sparse](results/unified_sparse.jsonl) |
+| 31 | fresh | 156f69a | [offset](results/unified_offset.jsonl) |
+| 32 | learn | 156f69a | [learned](results/unified_learn.jsonl) |
+| 33 | blind | 37c61f6 | [blind](results/unified_blind.jsonl) |
+
+Use current main to verify. Run `python setup_data.py --qa --essays`, then `python audit_unified.py --prepare` to regenerate missing validation files, check source and question digests, coverage, scoring, and sparse results. The older offset run now has a distinct QA directory to preserve prior experiments. Allow several GB for generated data in addition to model storage.
+
+Relevant comparisons beyond our tests include [BEAVER](https://arxiv.org/abs/2603.19635) for structural prompt compression, [CoMem](https://arxiv.org/abs/2607.28263) for reusable intermediate representations, and [Self-Indexing Attention](https://arxiv.org/abs/2609.13205) for shared sparse prefill and decode. We have no head-to-head results against those systems.

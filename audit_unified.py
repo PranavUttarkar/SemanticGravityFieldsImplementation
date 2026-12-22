@@ -5,6 +5,7 @@ import json
 import re
 from statistics import mean
 import sys
+import subprocess
 from kaggle_unified import MATCHED,ESSAY,N
 from clean import digest
 from reference import rows,score
@@ -15,22 +16,45 @@ def load(name):
         return list(map(json.loads,f))
 
 
+def prepare():
+    """Regenerate missing inputs while preserving previous transfer offsets."""
+    for split in ('learn','offset','blind'):
+        for task in (MATCHED+ESSAY if split=='learn' else MATCHED[:4]):
+            extra = []
+            if split=='offset':
+                extra = ['--transfer-seed','1596731','--qa-offset','2300']
+            if split=='blind':
+                extra = ['--transfer-seed','9042719','--spread','--samples',
+                         '16' if task.startswith('qa') else '8']
+            path = inputs(split,task)
+            if not path.exists():
+                subprocess.run([sys.executable,'generate.py','--long','--length',str(N),
+                                '--task',task,*extra],check=True)
+            assert path.exists(),path
+
+
+def inputs(name,task):
+    root = dict(offset='runs/transfer-1596731',blind='runs/transfer-9042719').get(name,'runs')
+    if name=='offset' and task.startswith('qa'):
+        root += '-qa2300'
+    return Path(root,str(N),task,'validation.jsonl')
+
+
 def verify(name):
     data = load(name)
     by_key = {(r['task'],r['index'],r['method']):r for r in data}
     assert len(data)==len(by_key)
     official = {(r['task'],r['index']):r for r in rows() if r['length']==N}
-    path = dict(offset='runs/transfer-1596731',blind='runs/transfer-9042719').get(name,'runs')
-    tasks = MATCHED+ESSAY if path=='runs' else MATCHED[:4]
+    original = name not in ('blind','offset')
+    tasks = MATCHED+ESSAY if original else MATCHED[:4]
     totals = defaultdict(list)
     for task in tasks:
         n = (16 if task.startswith('qa') else 8) if name=='blind' else 5
-        root = path+'-qa2300' if name=='offset' and task.startswith('qa') else path
-        with open(f'{root}/{N}/{task}/validation.jsonl',encoding='utf8') as f:
+        with inputs(name,task).open(encoding='utf8') as f:
             for i,item in enumerate(map(json.loads,f)):
                 assert item['index']==i and i<n
                 sha = digest(item['input'])
-                matched = path=='runs' and task in MATCHED
+                matched = original and task in MATCHED
                 if matched:
                     assert sha==official[task,i]['input_sha256']
                 else:
@@ -45,7 +69,7 @@ def verify(name):
         assert len(totals['unified',task])==n
     assert not by_key
     print(name,len(data),{m+' '+t:round(mean(v)*100,2) for (m,t),v in totals.items()})
-    for subset in [MATCHED,tasks] if path=='runs' else [tasks]:
+    for subset in [MATCHED,tasks] if original else [tasks]:
         print(len(subset),'families',round(mean(mean(totals['unified',t]) for t in subset)*100,3))
     for method in ('lexical','unified'):
         qa = [r for r in data if r['task'].startswith('qa') and r['method']==method]
@@ -91,5 +115,8 @@ def sparse(name):
 
 
 if __name__=='__main__':
+    if '--prepare' in sys.argv:
+        prepare()
+        sys.argv.remove('--prepare')
     for name in sys.argv[1:] or ('raw','offset','learn','blind','sparse'):
         sparse(name) if name in ('sparse','sink') else verify(name)

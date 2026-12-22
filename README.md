@@ -4,6 +4,10 @@ This repository tests a PyTorch reconstruction of [Fixed Memory, Long Context](h
 
 ## Latest 4M GPU experiments
 
+[Unified memory results and reproduction](UNIFIED.md) cover **90.33% on 40 hash-matched development inputs** and 92.13% including 25 local variants. A blinded four-family check scored 81.67%. The learned reader uses external text retrieval and a short KV cache. The complete 65-prompt SGF comparison remains open.
+
+## Earlier 4M experiments
+
 [Read the paired results and limitations](FRONTIER.md). Adaptive retrieval scored 80.50% versus the archived 72.08% on 40 identical prompts. The field added no score gain. Five essay families remain unmatched. A separate compressed index saved 68% of storage against a matched SQLite control with similar query latency.
 
 ## Million-token experiments
