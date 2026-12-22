@@ -15,7 +15,8 @@ def download(url, dest):
     if not path.exists():
         path.parent.mkdir(exist_ok=True, parents=True)
         part = str(path) + '.part'
-        subprocess.run(['curl', '-fL', '--retry', '3', '-o', part, url], check=True)
+        subprocess.run(['curl', '--http1.1', '-fL', '--retry', '3', '--retry-all-errors',
+                        '-o', part, url], check=True)
         Path(part).replace(path)
 
 

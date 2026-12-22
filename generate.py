@@ -20,6 +20,7 @@ parser.add_argument('--long', action='store_true', help='Memoize repeated sectio
 parser.add_argument('--native-words', action='store_true', help='Disable archive-compatible word encoding')
 parser.add_argument('--transfer-seed',type=int)
 parser.add_argument('--qa-offset',type=int,default=1300)
+parser.add_argument('--spread',action='store_true',help='Draw nonadjacent transfer questions')
 args = parser.parse_args()
 base = Path('.models/RULER/scripts/data').resolve()
 sys.path[:0] = [str(base / 'synthetic'), str(base)]
@@ -123,7 +124,16 @@ if args.transfer_seed is not None:
         sys.argv += ['--pre_samples',str(args.qa_offset)]
 for key, value in spec['args'].items():
     sys.argv.extend(['--'+key, str(value)])
-if args.long and spec['task']=='niah':
+if args.spread and spec['task']=='qa':
+    if args.transfer_seed is None:
+        raise ValueError('Spread sampling is only for transfer sets')
+    source = script.read_text(encoding='utf8')
+    old = 'generate_input_output(index + args.pre_samples, used_docs)'
+    assert source.count(old)==1
+    indices = random.Random(args.transfer_seed).sample(range(2500,7000),args.samples)
+    source = source.replace(old,'generate_input_output(spread_indices[index], used_docs)')
+    exec(compile(source,str(script),'exec'),dict(__name__='__main__',__file__=str(script),spread_indices=indices))
+elif args.long and spec['task']=='niah':
     import bisect
 
     class LazyWords:
