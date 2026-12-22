@@ -130,7 +130,10 @@ if args.spread and spec['task']=='qa':
     source = script.read_text(encoding='utf8')
     old = 'generate_input_output(index + args.pre_samples, used_docs)'
     assert source.count(old)==1
-    indices = random.Random(args.transfer_seed).sample(range(2500,7000),args.samples)
+    # The answerable SQuAD development split has 5928 entries.
+    indices = random.Random(args.transfer_seed).sample(range(2500,5900),args.samples)
+    source = source.replace('except:\n                if used_docs > incremental:',
+                            'except AssertionError:\n                if used_docs <= incremental: raise\n                if used_docs > incremental:')
     source = source.replace(old,'generate_input_output(spread_indices[index], used_docs)')
     exec(compile(source,str(script),'exec'),dict(__name__='__main__',__file__=str(script),spread_indices=indices))
 elif args.long and spec['task']=='niah':
