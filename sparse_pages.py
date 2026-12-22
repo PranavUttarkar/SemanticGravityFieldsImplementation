@@ -35,30 +35,44 @@ def build(model):
     return body,len(model.ids(body)),reveal
 
 
-def evaluate(model):
+def shared(model):
+    from page_trial import corpus,reveal
+    body,n,chosen = corpus(model)
+    return body,n,lambda: [(q,refs) for q,refs,_ in reveal(chosen)]
+
+
+def evaluate(model,large=False):
     from fanout import run
-    body,n,reveal = build(model)
+    body,n,reveal = shared(model) if large else build(model)
     sha = digest(body)
-    with open('/kaggle/working/natural.jsonl','x') as f:
+    output = 'natural4' if large else 'natural'
+    cases = []
+    def questions():
+        cases.extend(reveal())
+        return cases
+    with open('/kaggle/working/'+output+'.jsonl','x') as f:
         def emit(r):
             i = r['index']
-            q,refs = list(reveal())[i]
+            q,refs = cases[i]
+            assert digest(q)==r['question_hash']
             r.update(source=sha,task='hotpot' if i%2 else 'squad',**metrics(r['answer'],refs))
             print(json.dumps(r),file=f,flush=True)
             print(i,r['method'],r['score'],flush=True)
-        run(model,body,n,reveal,emit,sparse=True,limit=64,unified=True,learn='cascade')
+        run(model,body,n,questions,emit,sparse='sink' if large else True,limit=64,unified=True,learn='cascade')
 
 
 def audit(path):
     from support_check import Tokens
-    body,n,reveal = build(Tokens())
+    large = 'natural4' in path
+    body,n,reveal = shared(Tokens()) if large else build(Tokens())
     sha = digest(body)
     cases = list(reveal())
     rows = list(map(json.loads,open(path,encoding='utf8')))
-    assert len(rows)==96
-    for method in ('sink','quest','unified'):
+    methods = ('sink','unified') if large else ('sink','quest','unified')
+    assert len(rows)==len(cases)*len(methods)
+    for method in methods:
         arm = sorted((r for r in rows if r['method']==method),key=lambda r:r['index'])
-        assert [r['index'] for r in arm]==list(range(32))
+        assert [r['index'] for r in arm]==list(range(len(cases)))
         for (q,refs),r in zip(cases,arm):
             assert r['source']==sha and r['actual']==n and r['question_hash']==digest(q)
             assert all(r[k]==v for k,v in metrics(r['answer'],refs).items())

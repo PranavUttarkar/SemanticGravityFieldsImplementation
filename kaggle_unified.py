@@ -42,7 +42,7 @@ if __name__=='__main__':
     repeat = mode=='repeat'
     if repeat:
         mode = 'cascade'
-    assert mode in ('suite','sparse','fresh','sink','learn','blind','shared','compact','paragraph','holdout','pages','cascade','budget')
+    assert mode in ('suite','sparse','fresh','sink','learn','blind','shared','compact','paragraph','holdout','pages','cascade','budget','natural4')
     if mode=='cascade':
         SEED = REPEAT if repeat else CASCADE
     if mode=='holdout':
@@ -59,6 +59,10 @@ if __name__=='__main__':
     from contextlib import ExitStack
     model = Gemma(device='cuda')
     model.generate(model.cache(full=True),chat(model),2)
+    if mode=='natural4':
+        from sparse_pages import evaluate
+        evaluate(model,large=True)
+        raise SystemExit(0)
     if mode=='budget':
         from sparse_pages import evaluate
         evaluate(model)
