@@ -19,11 +19,27 @@ def select_budget(hits,adaptive=False):
     return [s for j,(s,v) in enumerate(hits[:3]) if not adaptive or j==0 or v>=-2.2]
 
 
-def cascade_index(body,multiscale=False):
-    if body.count('\n\n')>64:
-        index = LearnedPages(body)
+def cascade_index(body,multiscale=False,check_titles=False):
+    if isinstance(body,Path):
+        # Stop probing once we know the file is a record collection.
+        with body.open(encoding='utf8') as f:
+            count = 0
+            pending = ''
+            while count<=64 and (block:=f.read(65536)):
+                block = pending+block
+                count += block.count('\n\n')
+                pending = '\n' if (len(block)-len(block.rstrip('\n')))%2 else ''
+        if count<=64:
+            body = body.read_text(encoding='utf8')
+    if isinstance(body,Path) or body.count('\n\n')>64:
+        index = LearnedPages(body,check_titles=check_titles)
+        if not index.n:
+            index.close()
+            raise ValueError('No usable records')
         index.disk += model_bytes()
         return index
+    if not body.strip():
+        raise ValueError('Empty source document')
     from unified import Unified
     return Unified(body,'multiscale' if multiscale else 'cascade')
 
@@ -72,15 +88,26 @@ def ngrams(ws,n):
     return set(zip(*(ws[j:] for j in range(n))))
 
 
+def file_paragraphs(path):
+    pending = ''
+    with path.open(encoding='utf8') as f:
+        while block:=f.read(65536):
+            parts = (pending+block).split('\n\n')
+            pending = parts.pop()
+            yield from parts
+    yield pending
+
+
 def docs_from_text(body):
     """Normalize paragraph separators and remove repeated record numbering."""
     seen = set()
-    for p in paragraphs(body):
+    records = file_paragraphs(body) if isinstance(body,Path) else paragraphs(body)
+    for p in records:
         text = re.sub(r'^(?:[^\n]{1,30}\s+\d+:|Entry)\n','',p.strip())
         if not text or text in seen:
             continue
         seen.add(text)
-        yield text
+        yield text.removeprefix('Entry\n')
 
 
 class Evidence:
@@ -206,12 +233,18 @@ class Evidence:
 
 
 class LearnedPages(ParagraphMemory):
-    def __init__(self,body,models=None):
-        super().__init__('\n\n'.join(docs_from_text(body)))
+    def __init__(self,body,models=None,check_titles=False):
+        records = docs_from_text(body)
+        if check_titles:
+            from catalog import bind
+            records = (bind(*s.split('\n',1)) if '\n' in s else bind('',s) for s in records)
+        super().__init__(records)
         self.first,self.second = models or (Trees('seed'),Trees('linked'))
 
-    def select(self,q,linked=True):
-        evidence = Evidence(self,q)
+    def select(self,q,linked=True,width=32):
+        if not 1<=width<=64:
+            raise ValueError('Candidate width must be between 1 and 64')
+        evidence = Evidence(self,q,width)
         if linked:
             ids,x = evidence.expand(self.first)
             model = self.second

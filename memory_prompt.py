@@ -18,3 +18,13 @@ def evidence_prompt(model,layout,evidence,compact=False):
     if compact:
         return evidence+model.ids('\nInclude every requested item exactly once. If there are multiple answers, put one per line. Preserve the exact spelling and digits.\n')
     return evidence
+
+
+def demo(model):
+    return model.ids(
+        'Ivo directed Drift. Ivo grew up in Lima.\nWhere did the director of Drift grow up?<turn|>\n<|turn>model\nLima<turn|>\n<|turn>user\n'
+        'Rina is a pilot. Wes flies for an airline.\nDo Wes and Rina share a profession?<turn|>\n<|turn>model\nyes<turn|>\n<|turn>user\n'
+        'The first edition sold 250 copies in May.\nHow many copies were sold?<turn|>\n<|turn>model\n250<turn|>\n<|turn>user\n')
+
+
+

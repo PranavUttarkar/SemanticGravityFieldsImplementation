@@ -13,15 +13,17 @@ from reuse import clock,feed
 from memory_prompt import direct_head,evidence_prompt
 from unified import Ranker,Unified
 
-LEARNED = ('cascade','budget','multiscale')
+LEARNED = ('cascade','budget','multiscale','examples')
 POLICIES = ('neural','coverage','lexical','fast','edge','bm25',*LEARNED)
 
 
 class Reader:
-    def __init__(self,model,text,policy='neural',compact=False):
+    def __init__(self,model,text,policy='neural',compact=False,check_titles=False):
+        if check_titles and policy not in LEARNED:
+            raise ValueError('Title checks require a learned paragraph policy')
         if policy not in POLICIES:
             raise ValueError(policy)
-        if not text.strip():
+        if not isinstance(text,Path) and not text.strip():
             raise ValueError('Empty source document')
         if compact and policy in ('coverage','edge','bm25',*LEARNED):
             raise ValueError('Compact mode is available with neural, lexical or fast retrieval')
@@ -31,7 +33,7 @@ class Reader:
         start = clock()
         if policy in LEARNED:
             from learned_pages import cascade_index
-            self.index = cascade_index(text,multiscale=policy=='multiscale')
+            self.index = cascade_index(text,multiscale=policy=='multiscale',check_titles=check_titles)
         elif policy in ('edge','bm25'):
             from doc_memory import ParagraphMemory,BM25
             self.index = (ParagraphMemory if policy=='edge' else BM25)(text)
@@ -41,6 +43,9 @@ class Reader:
         self.prefix = model.cache(full=True)
         head = direct_head(model)
         feed(model,self.prefix,head)
+        if policy=='examples' and self.index.layout=='prose':
+            from memory_prompt import demo
+            feed(model,self.prefix,demo(model))
         self.setup = clock()-start
 
     @cached_property
@@ -86,12 +91,14 @@ def main():
     parser.add_argument('--device',default='cuda' if torch.cuda.is_available() else 'cpu')
     parser.add_argument('--policy',choices=POLICIES,default='neural')
     parser.add_argument('--compact',action='store_true')
+    parser.add_argument('--check-titles',action='store_true',help='Treat first lines of multiline records as fallible catalog titles')
     parser.add_argument('--limit',type=int,default=128)
     args = parser.parse_args()
     if args.device=='cpu':
         torch.set_num_threads(min(torch.get_num_threads(),6))
     model = Gemma(device=args.device)
-    reader = Reader(model,args.text.read_text(encoding='utf8'),args.policy,args.compact)
+    text = args.text if args.policy in LEARNED else args.text.read_text(encoding='utf8')
+    reader = Reader(model,text,args.policy,args.compact,args.check_titles)
     try:
         print(json.dumps(reader.stats()),flush=True)
         for line in sys.stdin:

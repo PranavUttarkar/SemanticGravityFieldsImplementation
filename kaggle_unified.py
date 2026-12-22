@@ -39,6 +39,9 @@ def generate(task):
 
 if __name__=='__main__':
     mode, = sys.argv[1:]
+    control = mode=='control'
+    if control:
+        mode = 'pages'
     multiscale = mode=='multiscale'
     if multiscale:
         mode = 'learn'
@@ -77,7 +80,7 @@ if __name__=='__main__':
             from word_trial import evaluate
             evaluate(model)
         from page_trial import evaluate
-        evaluate(model,second=mode=='second')
+        evaluate(model,second=mode=='second' or control,control=control)
         raise SystemExit(0)
     if mode=='paragraph':
         from paragraph_trial import evaluate

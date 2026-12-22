@@ -6,6 +6,7 @@ from shared_qa import corpus,sources,clean
 from clean import digest
 from reference import score
 from doc_memory import BM25,render
+from memory_prompt import demo
 from learned_pages import LearnedPages,ROOT,select_budget
 
 METHODS = ['bm25','edge','seed','linked']
@@ -56,7 +57,7 @@ def normalize(s):
 
 
 def rank(store,q,method):
-    if method=='bm25':
+    if method in ('bm25','bm25demo'):
         return store.rank(q)
     if method=='edge':
         return store.rank(q,True)
@@ -70,14 +71,7 @@ def metrics(answer,refs):
 SECOND = ['bm25','linked','adaptive','examples']
 
 
-def demo(model):
-    return model.ids(
-        'Ivo directed Drift. Ivo grew up in Lima.\nWhere did the director of Drift grow up?<turn|>\n<|turn>model\nLima<turn|>\n<|turn>user\n'
-        'Rina is a pilot. Wes flies for an airline.\nDo Wes and Rina share a profession?<turn|>\n<|turn>model\nyes<turn|>\n<|turn>user\n'
-        'The first edition sold 250 copies in May.\nHow many copies were sold?<turn|>\n<|turn>model\n250<turn|>\n<|turn>user\n')
-
-
-def evaluate(model,budget=False,second=False):
+def evaluate(model,budget=False,second=False,control=False):
     from contextlib import ExitStack
     import torch
     from hybrid import branch,retained
@@ -103,11 +97,11 @@ def evaluate(model,budget=False,second=False):
             store = cls(body)
             stores[name] = store,clock()-start+overhead
             print('sealed',name,store.disk,flush=True)
-        methods = SECOND if second else ['linked','adaptive'] if budget else METHODS
+        methods = ['bm25demo','examples'] if control else SECOND if second else ['linked','adaptive'] if budget else METHODS
         output = 'budget' if budget else 'pages'
         with ExitStack() as stack:
             outputs = {s:stack.enter_context(open('/kaggle/working/'+s+'.jsonl','x'))
-                       for s in (SECOND if second else [output])}
+                       for s in (methods if second else [output])}
             cases = reveal(chosen,second=second)
             if second:
                 assert len(cases)==240
@@ -115,9 +109,9 @@ def evaluate(model,budget=False,second=False):
                 tail = model.ids('\n'+q+'<turn|>\n<|turn>model\n')
                 k = (i//2 if second else i)%len(methods)
                 for method in methods[k:]+methods[:k]:
-                    store,setup = stores['bm25' if method=='bm25' else 'pages']
-                    frozen = extra if method=='examples' else prefix
-                    if method=='examples':
+                    store,setup = stores['bm25' if method in ('bm25','bm25demo') else 'pages']
+                    frozen = extra if method in ('examples','bm25demo') else prefix
+                    if method in ('examples','bm25demo'):
                         setup += demo_cost
                     before = torch.cuda.memory_allocated()
                     torch.cuda.reset_peak_memory_stats()
@@ -144,7 +138,7 @@ def evaluate(model,budget=False,second=False):
 
 def audit(path=None):
     from support_check import Tokens
-    second = path=='second'
+    second = path in ('second','control')
     cache = Path('runs/secondcache.json' if second else 'runs/pagecache.json')
     if cache.exists():
         body,n,c = json.loads(cache.read_text())
@@ -155,16 +149,16 @@ def audit(path=None):
     pages,bm25 = LearnedPages(body),BM25(body)
     cases = reveal(chosen,dev=not path,second=second)
     print(n,len(cases),pages.disk,bm25.disk,flush=True)
-    methods = SECOND if second else ['linked','adaptive'] if path and 'budget' in str(path) else METHODS
+    methods = ['bm25demo','examples'] if path=='control' else SECOND if second else ['linked','adaptive'] if path and 'budget' in str(path) else METHODS
     if path:
-        files = [Path('results',f'second_{m}.jsonl') for m in SECOND] if second else [Path(path)]
+        files = [Path('results',f'{path}_{m}.jsonl') for m in methods] if second else [Path(path)]
         rows = [json.loads(line) for p in files for line in p.read_text(encoding='utf8').splitlines()]
         data = {(r['method'],r['index']):r for r in rows}
         assert len(rows)==len(data)==len(cases)*len(methods)
     for method in methods:
         support = []
         for i,(q,refs,gold) in enumerate(cases):
-            hits = rank(bm25 if method=='bm25' else pages,q,method)
+            hits = rank(bm25 if method in ('bm25','bm25demo') else pages,q,method)
             support.append(int(gold<=set(hits)))
             if path:
                 r = data[method,i]

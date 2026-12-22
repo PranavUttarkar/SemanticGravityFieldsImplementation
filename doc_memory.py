@@ -83,7 +83,8 @@ class ParagraphMemory(Packed):
             self.file.write(zlib.compress(b'\0'.join(parts),1))
             parts.clear()
             offsets.append(self.file.tell())
-        for i,text in enumerate(documents(body)):
+        records = documents(body) if isinstance(body,str) else body
+        for i,text in enumerate(records):
             if i>=65536 or '\0' in text:
                 raise ValueError('Expected up to 65536 NUL-free records')
             raw = text.encode()
