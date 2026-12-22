@@ -70,6 +70,9 @@ if __name__=='__main__':
         evaluate(model,budget=True)
         raise SystemExit(0)
     if mode in ('pages','second'):
+        if mode=='second':
+            from word_trial import evaluate
+            evaluate(model)
         from page_trial import evaluate
         evaluate(model,second=mode=='second')
         raise SystemExit(0)
