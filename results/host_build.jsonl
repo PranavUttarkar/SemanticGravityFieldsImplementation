@@ -1,0 +1,10 @@
+{"task": "cwe", "mode": "float", "source": 7465278, "baseline": 32960512, "before": 40431616, "retained_rss": 36888576, "peak": 191832064, "setup": 4.882108699996024, "disk": 6763905, "preview": 1868}
+{"task": "cwe", "mode": "compact", "source": 7465278, "baseline": 33234944, "before": 40706048, "retained_rss": 36978688, "peak": 111710208, "setup": 4.699005300004501, "disk": 6763905, "preview": 1767}
+{"task": "fwe", "mode": "float", "source": 10391715, "baseline": 33030144, "before": 43429888, "retained_rss": 37240832, "peak": 182091776, "setup": 2.5176759000169113, "disk": 2495755, "preview": 1331}
+{"task": "fwe", "mode": "compact", "source": 10391715, "baseline": 33050624, "before": 43450368, "retained_rss": 37277696, "peak": 180449280, "setup": 2.5158224999904633, "disk": 2495755, "preview": 1331}
+{"task": "qa_2", "mode": "float", "source": 17058455, "baseline": 33181696, "before": 101187584, "retained_rss": 38281216, "peak": 260419584, "setup": 3.1128011000109836, "disk": 11176451, "preview": 128}
+{"task": "qa_2", "mode": "compact", "source": 17058455, "baseline": 33144832, "before": 101150720, "retained_rss": 38682624, "peak": 259371008, "setup": 3.0604167000274174, "disk": 11176451, "preview": 128}
+{"task": "niah_multikey_2", "mode": "float", "source": 12119841, "baseline": 33091584, "before": 45215744, "retained_rss": 34099200, "peak": 106393600, "setup": 1.6684484999859706, "disk": 4613690, "preview": 128}
+{"task": "niah_multikey_2", "mode": "compact", "source": 12119841, "baseline": 33087488, "before": 45211648, "retained_rss": 33865728, "peak": 106196992, "setup": 1.7075062000076286, "disk": 4613690, "preview": 128}
+{"task": "niah_single_2", "mode": "float", "source": 19089503, "baseline": 33230848, "before": 71405568, "retained_rss": 37527552, "peak": 342409216, "setup": 11.257901900040451, "disk": 11498959, "preview": 1092}
+{"task": "niah_single_2", "mode": "compact", "source": 19089503, "baseline": 33193984, "before": 71368704, "retained_rss": 39911424, "peak": 342970368, "setup": 11.51690950000193, "disk": 11498959, "preview": 1091}

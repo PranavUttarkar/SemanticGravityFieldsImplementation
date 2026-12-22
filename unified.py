@@ -2,7 +2,7 @@
 from collections import defaultdict
 from hashlib import sha256
 from pathlib import Path
-import io
+import itertools
 import math
 import re
 
@@ -41,21 +41,66 @@ class Ranker:
         return scores
 
 
+def paragraphs(text):
+    pos = 0
+    for m in re.finditer('\n\n',text):
+        yield text[pos:m.start()]
+        pos = m.end()
+    yield text[pos:]
+
+
+def normalize(text):
+    # The equivalent of a whitespace split and join, with bounded staging.
+    pending = ''
+    for pos in range(0,len(text),16384):
+        part = text[pos:pos+16384]
+        if pending.endswith(' '):
+            part = part.lstrip()
+        pending += re.sub(r'\s+',' ',part)
+        if not pos:
+            pending = pending.lstrip()
+        while len(pending)>1201:
+            yield pending[:1200]
+            pending = pending[1000:]
+    pending = pending.rstrip()
+    if len(pending)>1200:
+        yield pending[:1200]
+        pending = pending[1000:]
+    if pending:
+        yield pending
+
+
 def passages(text):
     # Keep headings with their paragraphs. Overlap long uninterrupted text.
     seen = set()
-    for para in text.split('\n\n'):
-        para = ' '.join(para.split())
-        if not para:
-            continue
-        for i in range(0,len(para),1000):
-            s = para[i:i+1200]
+    for para in paragraphs(text):
+        for s in normalize(para):
             h = sha256(s.encode()).digest()[:12]
             if h not in seen:
                 seen.add(h)
                 yield s
-            if i+1200>=len(para):
-                break
+
+
+class Source:
+    """Read bounded lines without copying a large string into StringIO."""
+    def __init__(self,text):
+        self.text = text
+        self.pos = 0
+
+    def seek(self,pos):
+        self.pos = pos
+
+    def readline(self,n):
+        start = self.pos
+        self.pos = self.text.find('\n',start,start+n)+1 or min(len(self.text),start+n)
+        return self.text[start:self.pos]
+
+
+def separated(lines):
+    for i,line in enumerate(lines):
+        if i:
+            yield '\n'
+        yield line
 
 
 def words(s):
@@ -73,7 +118,7 @@ class Unified:
         if body.count('\n\n')>64:
             # Drop duplicate paragraph bodies, preserving any short leading title.
             paras = {}
-            for p in body.split('\n\n'):
+            for p in paragraphs(body):
                 parts = p.strip().splitlines()
                 if not parts:
                     continue
@@ -82,21 +127,30 @@ class Unified:
             if learn:
                 self.titles = sum(0<len(p.partition('\n')[0])<64 and '\n' in p for p in paras)>len(paras)/2
             if self.titles:
-                text = '\n'.join(self.key(p.partition('\n')[0])+' '+s
+                text = separated(self.key(p.partition('\n')[0])+' '+s
                                  for p in paras for s in passages(p))
             else:
                 text = '\n'.join(passages('\n\n'.join(paras)))
             self.layout = 'prose'
         else:
-            text = ''.join(blocks(io.StringIO(body)))
+            text = ''.join(blocks(Source(body)))
             if len(text)>2500 and re.search(r'[^\n]{2400}',text):
                 if learn:
                     from fast_memory import sample,quantized,fit_predict
                     self.view = sample(text,fit=quantized if learn=='compact' else fit_predict,
                                        shuffle=learn=='compact')
-                text = '\n'.join(passages(text))
+                text = separated(passages(text))
                 self.layout = 'stream'
-        if len(text)<=2400:
+        if not isinstance(text,str):
+            prefix = []
+            length = 0
+            for chunk in text:
+                prefix.append(chunk)
+                length += len(chunk)
+                if length>2400:
+                    break
+            text = itertools.chain(prefix,text) if length>2400 else ''.join(prefix)
+        if isinstance(text,str) and len(text)<=2400:
             self.small = text
         self.store = Packed(text)
         self.disk = self.store.disk

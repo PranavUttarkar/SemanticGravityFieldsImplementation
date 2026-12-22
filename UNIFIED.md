@@ -35,6 +35,12 @@ The learned reader got 100, 100, 80, 95 and 100 on the local single-number, sing
 
 The blind test uses 16 nonadjacent questions per QA dataset and eight inputs per word task with seed 9042719. The equal-family mean is **81.67%**. The lexical arm gets 12/16 and 9/16 on QA versus 12/16 and 10/16 learned. The learned arm wins four QA cases and loses three. Mean QA time after setup rises from 1.14 to 2.68 s. The separate offset-2300 run gets 3/5 and 1/5 learned versus 5/5 and 2/5 lexical. Its word inputs repeat an earlier seed. The evidence for paying for neural reranking is weak.
 
+## Where cross-fitting breaks
+
+In [a controlled locality test](stress_sampler.py), 13 randomly chosen strings each appear 27 times among 65,523 distractors that appear three times each. Each trial changes where the important words occur while preserving all multiplicities. Across five seeds both contiguous-half samplers retained every target under uniform placement and zero when all were in the first quarter. Their training split had no examples of the rare localized patterns when scoring the opposite split.
+
+The compact version assigns occurrences randomly to two disjoint folds and restores source order at the end. It retains all 13 targets on all five seeds even when the repeated words are localized within the first 1% of background. In that condition 97.91% of its 172 sampled tokens belonged to the target set. These [45 observations](results/sampler_stress.jsonl) concern support in the sample, before the language model reads it. The random split was designed in response to this failure and needs independent validation.
+
 ## Sparse attention controls
 
 Each synthetic source is sealed once and queried eight times with fresh branches. A single-key or two-key parcel query requires direct lookup. A shuffled archive-to-depot-to-code query needs a join. The strict metric requires exactly the reference multiset of decimal sequences, ignoring formatting. Times are synchronized wall seconds for one setup plus eight answers. Bytes below are decimal MB for retained GPU state and index file separately.

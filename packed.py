@@ -11,26 +11,33 @@ import numpy as np
 WORD = re.compile(rb'[a-zA-Z0-9_]{3,}(?:-[a-zA-Z0-9_]+)*')
 
 
+def page_blocks(body):
+    """Bound UTF-8 staging without changing the original page boundaries."""
+    chunks = (body[i:i+32768] for i in range(0,len(body),32768)) if isinstance(body,str) else body
+    buf = bytearray()
+    for chunk in chunks:
+        buf.extend(chunk.encode())
+        while len(buf)>8192:
+            end = buf.rfind(b'\n',4096,8192)+1 or 8192
+            yield bytes(buf[:end])
+            del buf[:end]
+    if buf:
+        yield bytes(buf)
+
+
 class Packed:
     """Drop high-fanout postings. Verify collisions against the decoded source."""
     def __init__(self,body):
         self.file = tempfile.TemporaryFile()
         offsets = array('Q',[0])
         postings = array('Q')
-        raw = body.encode()
-        start = 0
-        while start<len(raw):
-            end = min(start+8192,len(raw))
-            if end<len(raw):
-                end = raw.rfind(b'\n',start+4096,end)+1 or end
-            page = raw[start:end]
+        for page in page_blocks(body):
             page_id = len(offsets)-1
             if page_id>=65536:
                 raise ValueError('Shard documents over 65536 pages')
             postings.extend((key<<16)|page_id for key in {zlib.crc32(m[0].lower()) & 0xffffff for m in WORD.finditer(page)})
             self.file.write(zlib.compress(page,1))
             offsets.append(self.file.tell())
-            start = end
         self.n = len(offsets)-1
         entries = np.frombuffer(postings,dtype=np.uint64)
         entries.sort()

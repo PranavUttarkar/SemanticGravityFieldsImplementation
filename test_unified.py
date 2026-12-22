@@ -1,7 +1,8 @@
 import unittest
 import numpy as np
 from fast_memory import fit_predict, quantized, sample
-from unified import Unified
+from unified import Unified,normalize
+from packed import page_blocks
 
 
 class Reader:
@@ -9,6 +10,25 @@ class Reader:
 
 
 class UnifiedTests(unittest.TestCase):
+    def test_staged_normalization(self):
+        for n in (1199,1200,1201,16381,16382,32768):
+            text = '  '+('g'*n)+' \t\n   café\u2007🍰   '+(' '*17000)
+            expected = ' '.join(text.split())
+            rows = list(normalize(text))
+            self.assertTrue(all(len(r)<=1200 for r in rows))
+            self.assertEqual(rows[0]+''.join(r[200:] for r in rows[1:]),expected)
+
+    def test_paging_preserves_boundaries(self):
+        text = 'a'*4096+'\n'+'é🍰\n'*5000+'x'*8192
+        raw = text.encode()
+        ref = []
+        while raw:
+            n = (raw.rfind(b'\n',4096,8192)+1 or 8192) if len(raw)>8192 else len(raw)
+            ref.append(raw[:n])
+            raw = raw[n:]
+        self.assertEqual(list(page_blocks(iter(text))),ref)
+        self.assertEqual(list(page_blocks(text)),ref)
+
     def test_association(self):
         data = np.arange(20480,dtype='I')
         for fit in (fit_predict,quantized):

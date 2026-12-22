@@ -9,3 +9,4 @@ nltk
 pyyaml
 scipy
 onnxruntime
+psutil

@@ -1,0 +1,10 @@
+{"task": "cwe", "mode": "float", "source": 7465278, "baseline": 33259520, "before": 40730624, "retained_rss": 38359040, "peak": 193818624, "setup": 5.090998600004241, "disk": 6763905, "preview": 1868}
+{"task": "cwe", "mode": "compact", "source": 7465278, "baseline": 33189888, "before": 40660992, "retained_rss": 38567936, "peak": 86773760, "setup": 4.627601300016977, "disk": 6763905, "preview": 1767}
+{"task": "fwe", "mode": "float", "source": 10391715, "baseline": 33030144, "before": 43429888, "retained_rss": 38285312, "peak": 99622912, "setup": 2.7341330999624915, "disk": 2495755, "preview": 1331}
+{"task": "fwe", "mode": "compact", "source": 10391715, "baseline": 33206272, "before": 43606016, "retained_rss": 38555648, "peak": 92770304, "setup": 2.7002564999856986, "disk": 2495755, "preview": 1331}
+{"task": "qa_2", "mode": "float", "source": 17058455, "baseline": 33046528, "before": 101052416, "retained_rss": 40153088, "peak": 186105856, "setup": 3.983117299969308, "disk": 11176451, "preview": 128}
+{"task": "qa_2", "mode": "compact", "source": 17058455, "baseline": 33198080, "before": 101203968, "retained_rss": 40370176, "peak": 186257408, "setup": 3.88798840000527, "disk": 11176451, "preview": 128}
+{"task": "niah_multikey_2", "mode": "float", "source": 12119841, "baseline": 33001472, "before": 45125632, "retained_rss": 33939456, "peak": 69861376, "setup": 1.7779512000270188, "disk": 4613690, "preview": 128}
+{"task": "niah_multikey_2", "mode": "compact", "source": 12119841, "baseline": 33148928, "before": 45273088, "retained_rss": 34025472, "peak": 70184960, "setup": 1.8427383999805897, "disk": 4613690, "preview": 128}
+{"task": "niah_single_2", "mode": "float", "source": 19089503, "baseline": 33009664, "before": 71184384, "retained_rss": 37515264, "peak": 287715328, "setup": 13.74235570000019, "disk": 11498959, "preview": 1092}
+{"task": "niah_single_2", "mode": "compact", "source": 19089503, "baseline": 33099776, "before": 71274496, "retained_rss": 41009152, "peak": 243675136, "setup": 12.195989100029692, "disk": 11498959, "preview": 1091}
