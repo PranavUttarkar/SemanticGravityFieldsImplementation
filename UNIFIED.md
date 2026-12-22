@@ -35,6 +35,20 @@ The learned reader got 100, 100, 80, 95 and 100 on the local single-number, sing
 
 The blind test uses 16 nonadjacent questions per QA dataset and eight inputs per word task with seed 9042719. The equal-family mean is **81.67%**. The lexical arm gets 12/16 and 9/16 on QA versus 12/16 and 10/16 learned. The learned arm wins four QA cases and loses three. Mean QA time after setup rises from 1.14 to 2.68 s. The separate offset-2300 run gets 3/5 and 1/5 learned versus 5/5 and 2/5 lexical. Its word inputs repeat an earlier seed. The evidence for paying for neural reranking is weak.
 
+On a stricter blind check that requires the complete list without extra or duplicate words, 7/8 common-word and 6/8 frequent-word answers are correct. Reported percentages in the table measure recall.
+
+## One index for 48 questions
+
+[Kaggle 36](results/unified_shared.jsonl) mixed 30,895 titled paragraphs from SQuAD and HotpotQA into a single 4,194,386-token document. It took 2.94 s to build an 11.85 MB store. The evaluator waited for the store and prefix to be sealed before drawing 24 questions from each dataset, requiring all annotated Hotpot supporting titles to be present. Only the question went to retrieval. These are independent branches and are scored against the original dataset strings. The added distractors can make answers ambiguous. This is a separate reuse workload.
+
+| Method | SQuAD | HotpotQA | Mean query time | Median first token |
+|---|---:|---:|---:|---:|
+| Lexical | 12/24 | 11/24 | 0.993 s | 0.460 s |
+| Neural reranking | 10/24 | 14/24 | 2.507 s | 2.017 s |
+| Fast title links | 11/24 | 13/24 | 0.891 s | 0.368 s |
+
+The fast policy used a smaller evidence budget and scored four questions the neural reader missed. The reverse happened four times. This tie at 50% offers no assurance of equivalent accuracy elsewhere. Rebuild the document and verify the rows with `python shared_qa.py results/unified_shared.jsonl`.
+
 ## Where cross-fitting breaks
 
 In [a controlled locality test](stress_sampler.py), 13 randomly chosen strings each appear 27 times among 65,523 distractors that appear three times each. Each trial changes where the important words occur while preserving all multiplicities. Across five seeds both contiguous-half samplers retained every target under uniform placement and zero when all were in the first quarter. Their training split had no examples of the rare localized patterns when scoring the opposite split.
@@ -60,6 +74,18 @@ These are local PyTorch implementations. The [Quest](https://arxiv.org/abs/2406.
 
 Across the 40 matched learned cases, median index storage is 2.88 MB, median active GPU cache is 6.41 MB and median incremental GPU peak during a query is 24.71 MB. Maxima are 11.19, 11.20 and 35.96 MB. Retained GPU state counts the 70-token system prefix. It excludes the model, CPU runtime, previews, OS page cache, and working allocations. MiniLM adds 23.2 MB of serialized CPU weights and is loaded even on record tests where it is idle. The float sampler alone allocates a temporary 120 MiB weight table. Total system peak memory has not been shown superior.
 
+## Host build memory
+
+[Host profiling](profile_host.py) runs one reader at a time in a separate Windows CPU process. Peak working set includes the interpreter, source string and indexing temporaries, excluding data generation, Gemma and MiniLM. One first prompt was tested per family. The [old builder](results/host_build.jsonl) and [bounded staging version](results/host_stream.jsonl) gave identical disk sizes across all ten trials. Byte comparisons also matched for seven compact indexes and previews. The staging change followed the Kaggle 37 launch. These local memory numbers must not be attributed to that GPU job.
+
+| First 4M sample, compact policy | Original peak MB | Revised peak MB |
+|---|---:|---:|
+| Common words | 111.7 | 86.8 |
+| Frequent words | 180.4 | 92.8 |
+| QA 2 | 259.4 | 186.3 |
+| Multikey number | 106.2 | 70.2 |
+| Single needle in essay | 343.0 | 243.7 |
+
 ## Reproduction
 
 Install [dependencies](requirements.txt). Kaggle launchers use a fresh checkout with internet, a T4 and write JSONL to /kaggle/working. Run python kaggle_unified.py followed by the mode. Each run downloads the pinned model and checks data. The archive records below preserve successful executions.
@@ -71,6 +97,7 @@ Install [dependencies](requirements.txt). Kaggle launchers use a fresh checkout 
 | 31 | fresh | 156f69a | [offset](results/unified_offset.jsonl) |
 | 32 | learn | 156f69a | [learned](results/unified_learn.jsonl) |
 | 33 | blind | 37c61f6 | [blind](results/unified_blind.jsonl) |
+| 36 | shared | a3bc223 | [shared corpus](results/unified_shared.jsonl) |
 
 Use current main to verify. Run `python setup_data.py --qa --essays`, then `python audit_unified.py --prepare` to regenerate missing validation files, check source and question digests, coverage, scoring, and sparse results. The older offset run now has a distinct QA directory to preserve prior experiments. Allow several GB for generated data in addition to model storage.
 

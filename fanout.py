@@ -14,6 +14,7 @@ from gemma import Gemma
 from hybrid import Index,attach,branch,distill,extra_bytes,page_cache,retained
 from reference import score,rows
 from reuse import chat,clock,feed
+from memory_prompt import direct_head,evidence_prompt
 
 
 def ledger(model,n,seed):
@@ -44,9 +45,7 @@ def reveal(body,seed):
 @torch.inference_mode()
 def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,adaptive=False,robust=False,
         unified=None,ablate=False,learn=False,fast=False):
-    head = chat(model)
-    if adaptive or unified:
-        head = head[:-len(model.ids('<turn|>\n<|turn>user\n'))]+model.ids(' Answer only the final question. Return just the requested answers, with no explanation or repetition of examples.<turn|>\n<|turn>user\n')
+    head = direct_head(model) if adaptive or unified else chat(model)
     frozen = {}
     if sparse:
         ids = model.ids(body)
@@ -108,10 +107,8 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
                                           fast=method=='fast') if indexed_arm else []
             else:
                 evidence = index.retrieve(model,question) if indexed_arm and (adaptive or not enhanced) else []
-            if learn and indexed_arm and index.layout=='prose':
-                evidence = model.ids('Use these excerpts. Give the shortest complete answer in the exact wording of the source, preserving list order. If asked a yes/no question, answer Yes or No.\n')+evidence
-            elif learn=='compact' and indexed_arm:
-                evidence += model.ids('\nInclude every requested item exactly once. If there are multiple answers, put one per line. Preserve the exact spelling and digits.\n')
+            if learn and indexed_arm:
+                evidence = evidence_prompt(model,index.layout,evidence,learn=='compact')
             if enhanced and not adaptive:
                 evidence = recall(index,model,question,method)
             feed(model,cache,evidence)

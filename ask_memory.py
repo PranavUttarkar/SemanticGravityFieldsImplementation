@@ -1,0 +1,83 @@
+"""Read a local text once, then answer independent questions without retaining the body."""
+import argparse
+from functools import cached_property
+import json
+from pathlib import Path
+import sys
+
+import torch
+
+from gemma import Gemma
+from hybrid import branch,retained
+from reuse import clock,feed
+from memory_prompt import direct_head,evidence_prompt
+from unified import Ranker,Unified
+
+
+class Reader:
+    def __init__(self,model,text,policy='neural',compact=False):
+        if policy not in ('neural','lexical','fast'):
+            raise ValueError(policy)
+        self.model = model
+        self.policy = policy
+        self.compact = compact
+        start = clock()
+        self.index = Unified(text,'compact' if compact else True)
+        self.prefix = model.cache(full=True)
+        head = direct_head(model)
+        feed(model,self.prefix,head)
+        self.setup = clock()-start
+
+    @cached_property
+    def ranker(self):
+        return Ranker()
+
+    def stats(self):
+        return dict(setup_s=self.setup,index_bytes=self.index.disk,prefix_bytes=retained(self.prefix),
+                    preview_bytes=self.index.bytes,layout=self.index.layout,policy=self.policy)
+
+    @torch.inference_mode()
+    def ask(self,question,limit=128):
+        if not question.strip() or limit<1:
+            raise ValueError('Nonempty question and positive generation limit required')
+        model = self.model
+        start = clock()
+        index = self.index
+        rank = self.ranker if self.policy=='neural' and index.layout=='prose' and not index.small else None
+        evidence = index.retrieve(model,question,rank,fast=self.policy=='fast')
+        evidence = evidence_prompt(model,index.layout,evidence,self.compact)
+        retrieved = clock()
+        cache = branch(self.prefix)
+        feed(model,cache,evidence)
+        answer = model.generate(cache,model.ids('\n'+question+'<turn|>\n<|turn>model\n'),limit)
+        return dict(answer=answer,lookup_s=retrieved-start,total_s=clock()-start,
+                    evidence_tokens=len(evidence),pages=index.reads,reranked=index.reranked,
+                    active_bytes=retained(cache))
+
+    def close(self):
+        self.index.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('text',type=Path,help='Local UTF-8 plain text')
+    parser.add_argument('--device',default='cuda' if torch.cuda.is_available() else 'cpu')
+    parser.add_argument('--policy',choices=['neural','lexical','fast'],default='neural')
+    parser.add_argument('--compact',action='store_true')
+    parser.add_argument('--limit',type=int,default=128)
+    args = parser.parse_args()
+    if args.device=='cpu':
+        torch.set_num_threads(min(torch.get_num_threads(),6))
+    model = Gemma(device=args.device)
+    reader = Reader(model,args.text.read_text(encoding='utf8'),args.policy,args.compact)
+    try:
+        print(json.dumps(reader.stats()),flush=True)
+        for line in sys.stdin:
+            if line.strip():
+                print(json.dumps(reader.ask(line.strip(),args.limit)),flush=True)
+    finally:
+        reader.close()
+
+
+if __name__=='__main__':
+    main()

@@ -49,6 +49,7 @@ def verify(name):
     tasks = MATCHED+ESSAY if original else MATCHED[:4]
     totals = defaultdict(list)
     for task in tasks:
+        exact = []
         n = (16 if task.startswith('qa') else 8) if name=='blind' else 5
         with inputs(name,task).open(encoding='utf8') as f:
             for i,item in enumerate(map(json.loads,f)):
@@ -66,7 +67,12 @@ def verify(name):
                     assert r['question_hash']==digest(item['input'].rpartition('\n')[-1])
                     assert abs(r['score']-score(task,r['answer'],labels))<1e-7
                     totals[method,task].append(r['score'])
+                    if task in ('cwe','fwe'):
+                        tokens = re.findall(r'[a-zA-Z]+',r['answer'].lower())
+                        exact.append(sorted(tokens)==sorted(w.lower() for w in labels))
         assert len(totals['unified',task])==n
+        if exact:
+            print(task,'exact lists',sum(exact),'of',n)
     assert not by_key
     print(name,len(data),{m+' '+t:round(mean(v)*100,2) for (m,t),v in totals.items()})
     for subset in [MATCHED,tasks] if original else [tasks]:

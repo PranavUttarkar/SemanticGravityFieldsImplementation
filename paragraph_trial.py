@@ -8,7 +8,8 @@ from clean import digest
 from doc_memory import BM25,ParagraphMemory
 from hybrid import branch,retained
 from reference import score
-from reuse import chat,clock,feed
+from reuse import clock,feed
+from memory_prompt import direct_head,instruction
 from shared_qa import corpus,reveal
 
 METHODS = ['bm25','paragraph','edge']
@@ -18,9 +19,8 @@ METHODS = ['bm25','paragraph','edge']
 def evaluate(model):
     body,n,chosen = corpus(model)
     sha = digest(body)
-    head = chat(model)
-    head = head[:-len(model.ids('<turn|>\n<|turn>user\n'))]+model.ids(' Answer only the final question. Return just the requested answers, with no explanation or repetition of examples.<turn|>\n<|turn>user\n')
-    directive = model.ids('Use these excerpts. Give the shortest complete answer in the exact wording of the source, preserving list order. If asked a yes/no question, answer Yes or No.\n')
+    head = direct_head(model)
+    directive = instruction(model)
     prefix = model.cache(full=True)
     start = clock()
     feed(model,prefix,head)
