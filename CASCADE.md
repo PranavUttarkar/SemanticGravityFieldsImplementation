@@ -89,7 +89,18 @@ Kaggle run 45 rebuilt the index over 31,054 records totaling 4,194,330 tokens. T
 
 The first two answer columns use substring scoring. The exact column compares normalized answers. The linked reader wins 34 and loses 16 versus BM25 on substring scoring (paired sign p = 0.015), but its exact-match advantage alone is inconclusive (25 wins, 14 losses, p = 0.108). Three hand-written illustrative exchanges cached in the prefix improved exact matches over adaptive alone, 22 wins and three losses (p = 0.000157), without changing retrieved evidence. They increased the retained prefix from 1.29 to 3.06 MB. The answers were shorter on average, affecting latency.
 
-The combined recipe wins 39 and loses nine on exact match versus BM25 (p = 0.0000152). This includes a prompt change. Giving BM25 the same demonstrations is an important missing control. Tests are exploratory and unadjusted for multiple comparisons. Method order rotates within each dataset on this second corpus. Hardware timing is one run per condition. This is a result for this workload and implementation.
+The combined recipe wins 39 and loses nine on exact match versus BM25 (p = 0.0000152). This includes a prompt change. Tests are exploratory and unadjusted for multiple comparisons. Method order rotates within each dataset on this second corpus. Hardware timing is one run per condition.
+
+### Matched-prompt follow-up
+
+Run 47 repeated the same 240 questions with identical cached examples in both arms. [Learned retrieval with the adaptive budget](results/control_examples.jsonl) reproduced all 240 prior generations byte for byte. [BM25 with the same examples](results/control_bm25demo.jsonl) improved to 87 exact matches. The learned reader got 114, with 36 paired wins and nine losses (two-sided sign p = 0.000066). This comparison isolates a change in retrieval and evidence budget together.
+
+| Same prompt | SQuAD exact | HotpotQA exact | All exact | Substring hits | Setup s | Setup + 240 s | Active cache MB, mean | Index MB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| BM25 | 50/120 | 37/120 | 36.25% | 139 | 1.34 | 201.71 | 9.85 | 29.20 |
+| Learned + adaptive | 55/120 | 59/120 | 47.50% | 160 | 2.73 | 157.54 | 7.80 | 13.49 |
+
+The HotpotQA comparison had 25 exact wins and three losses. SQuAD had 11 wins and six losses, p = 0.332. Both retained a 3.06 MB prefix. The learned method took 21.9% less elapsed time and used 53.8% less index space. These are task-specific results. There is no claim of equal output length or lower total process memory. The CLI configuration is `python ask_memory.py your-file.txt --policy examples --limit 64` with ordinary titles.
 
 ## What failed to transfer
 
@@ -118,6 +129,7 @@ Install [requirements](requirements.txt) and run `python setup_data.py --qa --es
 | 44 | natural4 | 7cd842f | Full 4M streaming comparison |
 | 45 | second | 558640b | Fresh word pairs and second natural corpus |
 | 46 | multiscale | 3c975cc | Integrated development comparison |
+| 47 | control | 5314099 | BM25 and adaptive retrieval with identical examples |
 
 Run `python kaggle_unified.py MODE` in a fresh Kaggle GPU checkout of the recorded revision. Holdout hashes, scored outputs and timing records are in results. The local audits require several GB of generated inputs. Timing and bitwise GPU generation can vary by machine.
 
@@ -126,7 +138,8 @@ python -m unittest discover
 python word_trial.py --prepare
 python word_trial.py results/second_timescale.jsonl
 python page_trial.py second
-python page_stats.py second
+python page_trial.py control
+python page_stats.py second control
 python audit_unified.py --prepare cascade repeat multiscale
 python page_stats.py cascade repeat pages budget natural natural4
 python page_trial.py results/unified_pages.jsonl

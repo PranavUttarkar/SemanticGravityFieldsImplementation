@@ -16,11 +16,13 @@ If you could read a library once, what would you keep and how would you file it 
 
 ### Current evidence
 
+The [active memory study](ACTIVE.md) asks whether an inspection that corrects one record should also change future filing rules. In a simulated drifting catalog, separating immediate corrections from longer-term updates raised decision accuracy from 90.73% to 95.52% on the same 512 checks. A local consistency rule reached 97.41%. This is an experiment in memory maintenance, independent of language generation.
+
 Our [learned reader](CASCADE.md) averaged **92.74% across 130 fresh nominal 4M RULER prompts**. Strict answer matching scored 80%. In a separate 4,194,386-token QA test it reached **52/80** versus **11/80** for a local streaming cache, taking 61 versus 1,963 seconds including setup. The reader uses a short KV cache and a growing external index. It did not win every memory or latency measure.
 
 In the [catalog benchmark](ORGANIZATION.md), changing only the title assignments reversed which retriever won. On 120 multi-hop questions the linked reader beat BM25 by 26.7 points with clean titles and trailed by 10.8 points with shuffled titles. Checking titles against the text raised the number of questions solved under all four conditions from **31 to 73**, versus 46 for BM25. This measures recovery of every supporting record. Neither the benchmark nor the architecture has an established state-of-the-art claim.
 
-On a second collection, the [240-question comparison](CASCADE.md#second-corpus-and-240-new-questions) found **47.5% normalized exact match versus 35.0% for BM25**, with 54% less index space and 25% less elapsed time for setup and all questions. This compares complete recipes. The winning one includes three cached examples. Retrieval alone reached 39.6%.
+On a second 4M collection, the [240-question comparison](CASCADE.md#matched-prompt-follow-up) found **47.5% normalized exact match versus 36.25% for BM25**, with 54% less index space and 22% less elapsed time for setup and all questions. Both arms used the same three cached examples. The largest gain was on multi-hop questions.
 
 Use `python ask_memory.py your-file.txt --policy examples --limit 64` for that QA recipe, `--policy cascade` for the two-seed reader or `--policy budget` to limit evidence by confidence. These policies read paragraph collections incrementally from UTF-8 files. Use blank lines between records and optional titles on their own line. For a collection with unreliable first-line titles, `--check-titles` enables the experimental consistency check described in the organization study. See [setup and reproduction](CASCADE.md#reproduction).
 
