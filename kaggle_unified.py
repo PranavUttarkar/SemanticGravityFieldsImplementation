@@ -29,10 +29,10 @@ def generate(task):
 
 if __name__=='__main__':
     mode, = sys.argv[1:]
-    assert mode in ('suite','sparse','fresh','sink')
+    assert mode in ('suite','sparse','fresh','sink','learn')
     os.environ['TOKENIZERS_PARALLELISM'] = 'false'
     execute('-m','pip','install','-q','onnxruntime','wonderwords==3.0.1')
-    execute('setup_data.py',*(['--qa','--essays'] if mode=='suite' else ['--qa'] if mode=='fresh' else []))
+    execute('setup_data.py',*(['--qa','--essays'] if mode in ('suite','learn') else ['--qa'] if mode=='fresh' else []))
     from unified import Ranker
     from fanout import run,ledger,reveal,chat,Gemma,score,digest,rows
     from transfer import links,questions
@@ -62,13 +62,13 @@ if __name__=='__main__':
                     if mode=='sink':
                         break
         else:
-            tasks = MATCHED+ESSAY if mode=='suite' else MATCHED[:4]
+            tasks = MATCHED+ESSAY if mode!='fresh' else MATCHED[:4]
             with concurrent.futures.ThreadPoolExecutor(2) as pool:
                 jobs = {task:pool.submit(generate,task) for task in tasks}
                 for task,job in jobs.items():
                     job.result()
                     group = 'fresh' if mode=='fresh' else 'essay' if task in ESSAY else 'matched'
-                    root = 'runs' if mode=='suite' else f'runs/transfer-{SEED}'
+                    root = 'runs' if mode!='fresh' else f'runs/transfer-{SEED}'
                     with open(Path(root,str(N),task,'validation.jsonl'),encoding='utf8') as f:
                         for item in map(json.loads,f):
                             key = task,item['index']
@@ -83,4 +83,5 @@ if __name__=='__main__':
                                 save(group,dict(r,task=task,index=item['index'],source=sha,
                                                 score=score(task,r['answer'],labels)))
                             run(model,body,item['length'],lambda:[(q,labels)],emit,
-                                sparse=False,limit=128,unified=ranker,ablate=task.startswith('qa'))
+                                sparse=False,limit=128,unified=ranker,ablate=task.startswith('qa'),
+                                learn=mode!='suite')

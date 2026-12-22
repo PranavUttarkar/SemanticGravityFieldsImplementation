@@ -1,0 +1,47 @@
+"""Cross-fit a sparse linear autoencoder on each document, then sample evidence."""
+import re
+import zlib
+import numpy as np
+
+
+def encode(x):
+    # Six sparse input features and a signed reconstruction target.
+    h = x.astype(np.uint64)
+    h ^= h >> 16
+    h *= np.uint64(0x9e3779b97f4a7c15)
+    h ^= h >> 32
+    g = (h* np.uint64(0xbf58476d1ce4e5b9)) ^ (h >> 27)
+    return np.stack([(v >> j) & 524287 for v in (h,g) for j in (0,19,38)],1).astype('i'), \
+        (((h[:,None] >> np.arange(54,64,dtype=np.uint64)) & 1).astype('f')*2-1)
+
+
+def fit_predict(train,test):
+    w = np.zeros((6,524288,10),'f')
+    heads = np.arange(6)
+    for start in range(0,len(train),4096):
+        # One SGD update per patch. Repeated tokens within a patch share a loss.
+        keys,y = encode(np.unique(train[start:start+4096]))
+        error = y-w[heads,keys].sum(1)
+        for j in heads:
+            np.add.at(w[j],keys[:,j],.072*error)
+    confidence = []
+    for start in range(0,len(test),8192):
+        keys,y = encode(test[start:start+8192])
+        error = y-w[heads,keys].sum(1)
+        confidence.append(-np.square(error).mean(1))
+    return np.concatenate(confidence)
+
+
+def sample(body,limit=172):
+    raw = body.encode()
+    spans = re.compile(rb"[a-zA-Z0-9_]+")
+    codes = np.fromiter((zlib.crc32(m[0]) for m in spans.finditer(raw)),np.uint32)
+    if len(codes)<2:
+        return ''
+    a,b = np.array_split(codes,2)
+    logits = np.r_[fit_predict(b,a),fit_predict(a,b)]
+    # A stochastic softmax read without replacement, returned in source order.
+    draw = 112*logits + np.random.default_rng(6173).gumbel(size=len(logits))
+    k = min(limit,len(draw))
+    selected = set(np.argpartition(draw,-k)[-k:].tolist())
+    return ' '.join(m[0].decode() for i,m in enumerate(spans.finditer(raw)) if i in selected)

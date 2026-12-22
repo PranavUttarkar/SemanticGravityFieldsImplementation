@@ -63,8 +63,11 @@ def words(s):
 
 
 class Unified:
-    def __init__(self,body):
+    def __init__(self,body,learn=False):
         self.header = body[:128]
+        self.view = ''
+        self.learn = learn
+        self.titles = False
         self.small = ''
         self.layout = 'lines'
         if body.count('\n\n')>64:
@@ -76,11 +79,20 @@ class Unified:
                     continue
                 part = '\n'.join(parts[1:] if len(parts)>1 and len(parts[0])<40 else parts)
                 paras.setdefault(part,part)
-            text = '\n'.join(passages('\n\n'.join(paras)))
+            if learn:
+                self.titles = sum(0<len(p.partition('\n')[0])<64 and '\n' in p for p in paras)>len(paras)/2
+            if self.titles:
+                text = '\n'.join(self.key(p.partition('\n')[0])+' '+s
+                                 for p in paras for s in passages(p))
+            else:
+                text = '\n'.join(passages('\n\n'.join(paras)))
             self.layout = 'prose'
         else:
             text = ''.join(blocks(io.StringIO(body)))
             if len(text)>2500 and re.search(r'[^\n]{2400}',text):
+                if learn:
+                    from fast_memory import sample
+                    self.view = sample(text)
                 text = '\n'.join(passages(text))
                 self.layout = 'stream'
         if len(text)<=2400:
@@ -88,7 +100,30 @@ class Unified:
         self.store = Packed(text)
         self.disk = self.store.disk
         self.n = self.store.n
-        self.bytes = len(self.header.encode())+len(self.small.encode())
+        self.bytes = len(self.header.encode())+len(self.small.encode())+len(self.view.encode())
+
+    @staticmethod
+    def key(title):
+        return 't'+sha256(' '.join(re.findall(r'\w+',title.lower())).encode()).hexdigest()[:16]
+
+    def follow(self,text):
+        if not self.titles:
+            return []
+        ws = re.findall(r'\w+',text)
+        result = []
+        for i,w in enumerate(ws):
+            if not w[0].isupper():
+                continue
+            for n in range(min(6,len(ws)-i),0,-1):
+                if n==1 and len(w)<6:
+                    continue
+                key = self.key(' '.join(ws[i:i+n])).encode()
+                for page in self.store.candidates(key):
+                    self.reads += 1
+                    for line in self.store.page(int(page)).splitlines():
+                        if line.startswith(key+b' '):
+                            result.append(line[18:].decode(errors='replace'))
+        return list(dict.fromkeys(result))
 
     def close(self):
         self.store.close()
@@ -108,6 +143,8 @@ class Unified:
         for p in sorted(pages,key=pages.get,reverse=True)[:limit]:
             self.reads += 1
             for line in self.store.page(p).decode(errors='replace').splitlines():
+                if self.titles:
+                    line = line[18:]
                 w = words(line)
                 if w & weights.keys():
                     normalized = ' '.join(re.findall(r'\w+',line.lower()))
@@ -132,6 +169,8 @@ class Unified:
             for count,t in terms:
                 if not 0<count<=8:
                     continue
+                if self.view and len(t)<9:
+                    continue
                 for p in self.store.candidates(t):
                     self.reads += 1
                     page = self.store.page(int(p))
@@ -145,12 +184,15 @@ class Unified:
                             return result[:budget]
             if seen:
                 return result
+            if self.view:
+                return model.ids(self.header+'\n'+self.view)[:budget]
             original = set()
         def pairs(text):
             ws = re.findall(r'\w+',text.lower())
             return {a+' '+b for a,b in zip(ws,ws[1:]) if len(a)+len(b)>5}
         phrases = pairs(q)
-        hits = self.search(original,phrases=phrases)[:24]
+        anchors = self.follow(q)
+        hits = list(dict.fromkeys(anchors+self.search(original,phrases=phrases)))[:24]
         if not hits:
             # Distributed, deterministic raw passages for global evidence.
             result = model.ids(self.header+'\n')
@@ -160,6 +202,9 @@ class Unified:
             return result[:budget]
         if ranker is not None:
             scores = dict(zip(hits,ranker(q,hits)))
+            for doc in anchors:
+                if doc in scores:
+                    scores[doc] += 12
             self.reranked += len(hits)
             hits.sort(key=scores.get,reverse=True)
             seeds = hits[:2]
@@ -172,21 +217,25 @@ class Unified:
                     freq = len(self.store.candidates(w))
                     if 0<freq<=64:
                         prior[w] = (1+int(w.decode() in s[:220].lower()))/(freq**.35)
-            more = [s for s in self.search(sorted(prior,key=prior.get,reverse=True)[:36],80,links)
-                    if s not in scores][:12]
+            bridges = list(dict.fromkeys(d for seed in seeds for d in self.follow(seed[:320])))
+            expanded = self.search(sorted(prior,key=prior.get,reverse=True)[:36],80,links)
+            more = [s for s in dict.fromkeys(bridges+expanded) if s not in scores][:12]
             if more:
                 for doc,value in zip(more,ranker(q,more)):
                     scores[doc] = value+min(6,3*len(pairs(doc[:140]) & links))
                 self.reranked += len(more)
+                for doc in bridges:
+                    if doc in scores and doc not in seeds:
+                        scores[doc] += 8
                 hits = sorted(scores,key=scores.get,reverse=True)
         original = {w for w in original if len(self.store.candidates(w))}
         result = []
         covered = set()
-        for step in range(5):
+        for step in range((4 if self.titles else 2) if self.learn else 5):
             if not hits:
                 break
             s = max(hits,key=lambda x:(scores[x] if ranker else -hits.index(x))+
-                    1.5*len((words(x)&original)-covered)+3*len(pairs(x[:120]) & phrases))
+                    1.5*len((words(x)&original)-covered)+(1 if self.learn else 3)*len(pairs(x[:120]) & phrases))
             hits.remove(s)
             covered.update(words(s))
             result.extend(model.ids(s+'\n\n')[:min(budget-len(result),256)])

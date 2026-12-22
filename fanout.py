@@ -43,7 +43,7 @@ def reveal(body,seed):
 
 @torch.inference_mode()
 def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,adaptive=False,robust=False,
-        unified=None,ablate=False):
+        unified=None,ablate=False,learn=False):
     head = chat(model)
     if adaptive or unified:
         head = head[:-len(model.ids('<turn|>\n<|turn>user\n'))]+model.ids(' Answer only the final question. Return just the requested answers, with no explanation or repetition of examples.<turn|>\n<|turn>user\n')
@@ -61,7 +61,7 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
     start = clock()
     if unified:
         from unified import Unified
-        index = Unified(body)
+        index = Unified(body,learn)
     else:
         index = Adaptive(body,robust) if adaptive else Index(body,paragraphs=enhanced and body.count('\n\n')>100)
     if enhanced and not adaptive:
@@ -99,6 +99,8 @@ def run(model,body,actual,reveal_fn,emit,sparse=True,limit=48,enhanced=False,ada
                 evidence = index.retrieve(model,question,unified if method=='unified' else None) if indexed_arm else []
             else:
                 evidence = index.retrieve(model,question) if indexed_arm and (adaptive or not enhanced) else []
+            if learn and indexed_arm and index.layout=='prose':
+                evidence = model.ids('Use these excerpts. Give the shortest complete answer in the exact wording of the source, preserving list order. If asked a yes/no question, answer Yes or No.\n')+evidence
             if enhanced and not adaptive:
                 evidence = recall(index,model,question,method)
             feed(model,cache,evidence)
