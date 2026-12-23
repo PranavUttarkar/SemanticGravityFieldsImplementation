@@ -32,7 +32,9 @@ def run():
     for f in ['tokenizer.json','config.json','model.safetensors']:
         download(f'https://huggingface.co/google/gemma-4-E2B-it/resolve/{REV}/{f}', '.models/gemma/'+f)
     # Only public corpus material enters the index.
-    subprocess.run([sys.executable,'setup_data.py','--qa'],check=True)
+    data=Path('.models/RULER/scripts/data/synthetic/json')
+    download('https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v2.0.json',data/'squad.json')
+    download('https://huggingface.co/datasets/namlh2004/hotpotqa/resolve/7e54db4656209750ff487f6fdf8e39a66dba136b/hotpot_dev_distractor_v1.json',data/'hotpotqa.json')
     body,n,cases=prepare()
     source=digest(body)
     assert source=='a01342761e8748695ca923b13e50f4c107c788344bd62fab009d485269eb96fd'
