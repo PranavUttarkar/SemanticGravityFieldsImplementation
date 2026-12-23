@@ -8,7 +8,6 @@ from shared_qa import clean
 from page_trial import digest
 from learned_pages import LearnedPages
 from doc_memory import BM25
-from support_check import Tokens
 from setup_data import download
 
 SEED=143290
@@ -16,6 +15,7 @@ LENGTH=4194304
 
 
 def prepare():
+    from support_check import Tokens
     path=Path('runs/musique_dev.jsonl')
     download('https://huggingface.co/datasets/dgslibisey/MuSiQue/resolve/c8f4f8c9465fb69d31a8eae894c3fd509c4ca321/musique_ans_v1.0_dev.jsonl',str(path))
     assert hashlib.sha256(path.read_bytes()).hexdigest()=='15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b'
