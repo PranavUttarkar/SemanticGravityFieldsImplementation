@@ -9,7 +9,17 @@ DOMAINS = ['book','reading','biomedical']
 
 def load(reader,name):
     path = Path('results',f'utility_{reader}_{name}.jsonl')
-    rows = list(map(json.loads,path.read_text().splitlines()))
+    if reader=='gemma':
+        compact = json.loads(Path('results/utility_gemma_compact.json').read_text())
+        rows = load('small',name)
+        measurements = [dict(zip(compact['columns'],r)) for r in compact['domains'][name]]
+        assert [r['id'] for r in rows]==[r['id'] for r in measurements]
+        for row,m in zip(rows,measurements):
+            row['lookup'] = m['lookup_ms']
+            for arm in ('on','off'):
+                row[arm] = {k:m[arm+'_'+k] for k in ('ok','tokens','ms','prob')}
+    else:
+        rows = list(map(json.loads,path.read_text().splitlines()))
     assert len(rows)=={'science':1200,'dream':576}.get(name,256)
     for key in ['id','source']:
         assert len({r[key] for r in rows})==len(rows)

@@ -1,0 +1,1658 @@
+{
+  "small_book": {
+    "never": {
+      "calls": 0,
+      "wins": 0,
+      "losses": 0,
+      "correct": 70,
+      "tokens": 11831,
+      "ms": 4284.919
+    },
+    "always": {
+      "calls": 256,
+      "wins": 27,
+      "losses": 23,
+      "correct": 74,
+      "tokens": 15635,
+      "ms": 5140.912
+    },
+    "online": {
+      "calls": 129,
+      "wins": 12,
+      "losses": 13,
+      "correct": 69,
+      "tokens": 13737,
+      "ms": 4824.472
+    },
+    "bm50": {
+      "calls": 128,
+      "wins": 13,
+      "losses": 14,
+      "correct": 69,
+      "tokens": 13834,
+      "ms": 4845.281
+    },
+    "margin50": {
+      "calls": 128,
+      "wins": 15,
+      "losses": 13,
+      "correct": 72,
+      "tokens": 13706,
+      "ms": 4787.423
+    },
+    "cover50": {
+      "calls": 128,
+      "wins": 12,
+      "losses": 13,
+      "correct": 69,
+      "tokens": 13865,
+      "ms": 4867.835
+    },
+    "option50": {
+      "calls": 128,
+      "wins": 14,
+      "losses": 11,
+      "correct": 73,
+      "tokens": 13687,
+      "ms": 4837.263
+    },
+    "relevance50": {
+      "calls": 128,
+      "wins": 14,
+      "losses": 12,
+      "correct": 72,
+      "tokens": 13759,
+      "ms": 4822.504
+    },
+    "binary50": {
+      "calls": 128,
+      "wins": 11,
+      "losses": 12,
+      "correct": 69,
+      "tokens": 13757,
+      "ms": 4809.117
+    },
+    "utility50": {
+      "calls": 128,
+      "wins": 12,
+      "losses": 13,
+      "correct": 69,
+      "tokens": 13728,
+      "ms": 4823.228
+    },
+    "bm75": {
+      "calls": 192,
+      "wins": 19,
+      "losses": 15,
+      "correct": 74,
+      "tokens": 14748,
+      "ms": 4977.368
+    },
+    "margin75": {
+      "calls": 192,
+      "wins": 23,
+      "losses": 15,
+      "correct": 78,
+      "tokens": 14669,
+      "ms": 5004.793
+    },
+    "cover75": {
+      "calls": 192,
+      "wins": 21,
+      "losses": 20,
+      "correct": 71,
+      "tokens": 14825,
+      "ms": 5004.303
+    },
+    "option75": {
+      "calls": 192,
+      "wins": 21,
+      "losses": 17,
+      "correct": 74,
+      "tokens": 14636,
+      "ms": 4997.5
+    },
+    "relevance75": {
+      "calls": 192,
+      "wins": 22,
+      "losses": 21,
+      "correct": 71,
+      "tokens": 14642,
+      "ms": 4982.805
+    },
+    "binary75": {
+      "calls": 192,
+      "wins": 20,
+      "losses": 17,
+      "correct": 73,
+      "tokens": 14727,
+      "ms": 4983.548
+    },
+    "utility75": {
+      "calls": 192,
+      "wins": 20,
+      "losses": 16,
+      "correct": 74,
+      "tokens": 14682,
+      "ms": 4985.691
+    }
+  },
+  "small_reading": {
+    "never": {
+      "calls": 0,
+      "wins": 0,
+      "losses": 0,
+      "correct": 75,
+      "tokens": 15156,
+      "ms": 4739.728
+    },
+    "always": {
+      "calls": 256,
+      "wins": 31,
+      "losses": 27,
+      "correct": 79,
+      "tokens": 47140,
+      "ms": 12105.233
+    },
+    "online": {
+      "calls": 171,
+      "wins": 23,
+      "losses": 13,
+      "correct": 85,
+      "tokens": 36389,
+      "ms": 10259.328
+    },
+    "bm50": {
+      "calls": 128,
+      "wins": 22,
+      "losses": 9,
+      "correct": 88,
+      "tokens": 31041,
+      "ms": 9398.507
+    },
+    "margin50": {
+      "calls": 128,
+      "wins": 22,
+      "losses": 8,
+      "correct": 89,
+      "tokens": 31115,
+      "ms": 9443.43
+    },
+    "cover50": {
+      "calls": 128,
+      "wins": 10,
+      "losses": 14,
+      "correct": 71,
+      "tokens": 31170,
+      "ms": 9302.456
+    },
+    "option50": {
+      "calls": 128,
+      "wins": 11,
+      "losses": 10,
+      "correct": 76,
+      "tokens": 31065,
+      "ms": 9319.367
+    },
+    "relevance50": {
+      "calls": 128,
+      "wins": 19,
+      "losses": 7,
+      "correct": 87,
+      "tokens": 31018,
+      "ms": 9366.69
+    },
+    "binary50": {
+      "calls": 128,
+      "wins": 17,
+      "losses": 9,
+      "correct": 83,
+      "tokens": 31132,
+      "ms": 9322.206
+    },
+    "utility50": {
+      "calls": 128,
+      "wins": 18,
+      "losses": 9,
+      "correct": 84,
+      "tokens": 31008,
+      "ms": 9300.172
+    },
+    "bm75": {
+      "calls": 192,
+      "wins": 28,
+      "losses": 17,
+      "correct": 86,
+      "tokens": 39126,
+      "ms": 10747.563
+    },
+    "margin75": {
+      "calls": 192,
+      "wins": 27,
+      "losses": 13,
+      "correct": 89,
+      "tokens": 39236,
+      "ms": 10834.817
+    },
+    "cover75": {
+      "calls": 192,
+      "wins": 23,
+      "losses": 18,
+      "correct": 80,
+      "tokens": 39115,
+      "ms": 10646.445
+    },
+    "option75": {
+      "calls": 192,
+      "wins": 24,
+      "losses": 21,
+      "correct": 78,
+      "tokens": 39051,
+      "ms": 10676.316
+    },
+    "relevance75": {
+      "calls": 192,
+      "wins": 26,
+      "losses": 15,
+      "correct": 86,
+      "tokens": 39158,
+      "ms": 10795.321
+    },
+    "binary75": {
+      "calls": 192,
+      "wins": 24,
+      "losses": 18,
+      "correct": 81,
+      "tokens": 39062,
+      "ms": 10692.837
+    },
+    "utility75": {
+      "calls": 192,
+      "wins": 24,
+      "losses": 18,
+      "correct": 81,
+      "tokens": 39086,
+      "ms": 10723.726
+    }
+  },
+  "small_biomedical": {
+    "never": {
+      "calls": 0,
+      "wins": 0,
+      "losses": 0,
+      "correct": 76,
+      "tokens": 10689,
+      "ms": 4011.929
+    },
+    "always": {
+      "calls": 256,
+      "wins": 52,
+      "losses": 40,
+      "correct": 88,
+      "tokens": 42445,
+      "ms": 10505.667
+    },
+    "online": {
+      "calls": 118,
+      "wins": 20,
+      "losses": 23,
+      "correct": 73,
+      "tokens": 25255,
+      "ms": 7449.496
+    },
+    "bm50": {
+      "calls": 128,
+      "wins": 22,
+      "losses": 20,
+      "correct": 78,
+      "tokens": 26435,
+      "ms": 7681.821
+    },
+    "margin50": {
+      "calls": 128,
+      "wins": 21,
+      "losses": 21,
+      "correct": 76,
+      "tokens": 26475,
+      "ms": 7693.151
+    },
+    "cover50": {
+      "calls": 128,
+      "wins": 20,
+      "losses": 24,
+      "correct": 72,
+      "tokens": 26398,
+      "ms": 7668.804
+    },
+    "option50": {
+      "calls": 128,
+      "wins": 26,
+      "losses": 24,
+      "correct": 78,
+      "tokens": 26841,
+      "ms": 7710.96
+    },
+    "relevance50": {
+      "calls": 128,
+      "wins": 20,
+      "losses": 20,
+      "correct": 76,
+      "tokens": 26423,
+      "ms": 7682.645
+    },
+    "binary50": {
+      "calls": 128,
+      "wins": 23,
+      "losses": 24,
+      "correct": 75,
+      "tokens": 26504,
+      "ms": 7687.974
+    },
+    "utility50": {
+      "calls": 128,
+      "wins": 22,
+      "losses": 25,
+      "correct": 73,
+      "tokens": 26541,
+      "ms": 7675.874
+    },
+    "bm75": {
+      "calls": 192,
+      "wins": 35,
+      "losses": 37,
+      "correct": 74,
+      "tokens": 34299,
+      "ms": 9107.517
+    },
+    "margin75": {
+      "calls": 192,
+      "wins": 39,
+      "losses": 33,
+      "correct": 82,
+      "tokens": 34422,
+      "ms": 9053.94
+    },
+    "cover75": {
+      "calls": 192,
+      "wins": 32,
+      "losses": 33,
+      "correct": 75,
+      "tokens": 34267,
+      "ms": 9052.157
+    },
+    "option75": {
+      "calls": 192,
+      "wins": 38,
+      "losses": 31,
+      "correct": 83,
+      "tokens": 34512,
+      "ms": 9165.449
+    },
+    "relevance75": {
+      "calls": 192,
+      "wins": 37,
+      "losses": 33,
+      "correct": 80,
+      "tokens": 34358,
+      "ms": 9036.901
+    },
+    "binary75": {
+      "calls": 192,
+      "wins": 36,
+      "losses": 35,
+      "correct": 77,
+      "tokens": 34453,
+      "ms": 9138.187
+    },
+    "utility75": {
+      "calls": 192,
+      "wins": 38,
+      "losses": 33,
+      "correct": 81,
+      "tokens": 34358,
+      "ms": 9094.198
+    }
+  },
+  "base_book": {
+    "never": {
+      "calls": 0,
+      "wins": 0,
+      "losses": 0,
+      "correct": 90,
+      "tokens": 11831,
+      "ms": 10544.684
+    },
+    "always": {
+      "calls": 256,
+      "wins": 37,
+      "losses": 33,
+      "correct": 94,
+      "tokens": 15635,
+      "ms": 12566.29
+    },
+    "online": {
+      "calls": 129,
+      "wins": 23,
+      "losses": 15,
+      "correct": 98,
+      "tokens": 13737,
+      "ms": 11676.411
+    },
+    "bm50": {
+      "calls": 128,
+      "wins": 20,
+      "losses": 14,
+      "correct": 96,
+      "tokens": 13834,
+      "ms": 11679.169
+    },
+    "margin50": {
+      "calls": 128,
+      "wins": 21,
+      "losses": 17,
+      "correct": 94,
+      "tokens": 13706,
+      "ms": 11548.725
+    },
+    "cover50": {
+      "calls": 128,
+      "wins": 20,
+      "losses": 12,
+      "correct": 98,
+      "tokens": 13865,
+      "ms": 11696.153
+    },
+    "option50": {
+      "calls": 128,
+      "wins": 16,
+      "losses": 18,
+      "correct": 88,
+      "tokens": 13687,
+      "ms": 11558.251
+    },
+    "relevance50": {
+      "calls": 128,
+      "wins": 19,
+      "losses": 15,
+      "correct": 94,
+      "tokens": 13759,
+      "ms": 11599.798
+    },
+    "binary50": {
+      "calls": 128,
+      "wins": 24,
+      "losses": 17,
+      "correct": 97,
+      "tokens": 13757,
+      "ms": 11714.445
+    },
+    "utility50": {
+      "calls": 128,
+      "wins": 23,
+      "losses": 14,
+      "correct": 99,
+      "tokens": 13728,
+      "ms": 11673.172
+    },
+    "bm75": {
+      "calls": 192,
+      "wins": 33,
+      "losses": 21,
+      "correct": 102,
+      "tokens": 14748,
+      "ms": 12124.644
+    },
+    "margin75": {
+      "calls": 192,
+      "wins": 28,
+      "losses": 26,
+      "correct": 92,
+      "tokens": 14669,
+      "ms": 12044.888
+    },
+    "cover75": {
+      "calls": 192,
+      "wins": 28,
+      "losses": 24,
+      "correct": 94,
+      "tokens": 14825,
+      "ms": 12234.232
+    },
+    "option75": {
+      "calls": 192,
+      "wins": 22,
+      "losses": 25,
+      "correct": 87,
+      "tokens": 14636,
+      "ms": 12068.489
+    },
+    "relevance75": {
+      "calls": 192,
+      "wins": 25,
+      "losses": 26,
+      "correct": 89,
+      "tokens": 14642,
+      "ms": 12018.66
+    },
+    "binary75": {
+      "calls": 192,
+      "wins": 31,
+      "losses": 25,
+      "correct": 96,
+      "tokens": 14727,
+      "ms": 12169.061
+    },
+    "utility75": {
+      "calls": 192,
+      "wins": 28,
+      "losses": 26,
+      "correct": 92,
+      "tokens": 14682,
+      "ms": 12051.479
+    }
+  },
+  "base_reading": {
+    "never": {
+      "calls": 0,
+      "wins": 0,
+      "losses": 0,
+      "correct": 87,
+      "tokens": 15156,
+      "ms": 13005.422
+    },
+    "always": {
+      "calls": 256,
+      "wins": 49,
+      "losses": 31,
+      "correct": 105,
+      "tokens": 47140,
+      "ms": 29726.142
+    },
+    "online": {
+      "calls": 171,
+      "wins": 36,
+      "losses": 24,
+      "correct": 99,
+      "tokens": 36389,
+      "ms": 24799.326
+    },
+    "bm50": {
+      "calls": 128,
+      "wins": 32,
+      "losses": 12,
+      "correct": 107,
+      "tokens": 31041,
+      "ms": 22293.617
+    },
+    "margin50": {
+      "calls": 128,
+      "wins": 28,
+      "losses": 16,
+      "correct": 99,
+      "tokens": 31115,
+      "ms": 22315.051
+    },
+    "cover50": {
+      "calls": 128,
+      "wins": 23,
+      "losses": 20,
+      "correct": 90,
+      "tokens": 31170,
+      "ms": 22276.122
+    },
+    "option50": {
+      "calls": 128,
+      "wins": 22,
+      "losses": 20,
+      "correct": 89,
+      "tokens": 31065,
+      "ms": 22397.537
+    },
+    "relevance50": {
+      "calls": 128,
+      "wins": 28,
+      "losses": 16,
+      "correct": 99,
+      "tokens": 31018,
+      "ms": 22312.878
+    },
+    "binary50": {
+      "calls": 128,
+      "wins": 23,
+      "losses": 21,
+      "correct": 89,
+      "tokens": 31132,
+      "ms": 22302.763
+    },
+    "utility50": {
+      "calls": 128,
+      "wins": 23,
+      "losses": 21,
+      "correct": 89,
+      "tokens": 31008,
+      "ms": 22364.132
+    },
+    "bm75": {
+      "calls": 192,
+      "wins": 40,
+      "losses": 22,
+      "correct": 105,
+      "tokens": 39126,
+      "ms": 26005.785
+    },
+    "margin75": {
+      "calls": 192,
+      "wins": 41,
+      "losses": 25,
+      "correct": 103,
+      "tokens": 39236,
+      "ms": 26096.26
+    },
+    "cover75": {
+      "calls": 192,
+      "wins": 36,
+      "losses": 28,
+      "correct": 95,
+      "tokens": 39115,
+      "ms": 25899.464
+    },
+    "option75": {
+      "calls": 192,
+      "wins": 39,
+      "losses": 23,
+      "correct": 103,
+      "tokens": 39051,
+      "ms": 25945.003
+    },
+    "relevance75": {
+      "calls": 192,
+      "wins": 39,
+      "losses": 27,
+      "correct": 99,
+      "tokens": 39158,
+      "ms": 26032.465
+    },
+    "binary75": {
+      "calls": 192,
+      "wins": 38,
+      "losses": 26,
+      "correct": 99,
+      "tokens": 39062,
+      "ms": 25965.727
+    },
+    "utility75": {
+      "calls": 192,
+      "wins": 38,
+      "losses": 26,
+      "correct": 99,
+      "tokens": 39086,
+      "ms": 25993.43
+    }
+  },
+  "base_biomedical": {
+    "never": {
+      "calls": 0,
+      "wins": 0,
+      "losses": 0,
+      "correct": 120,
+      "tokens": 10689,
+      "ms": 10379.379
+    },
+    "always": {
+      "calls": 256,
+      "wins": 35,
+      "losses": 47,
+      "correct": 108,
+      "tokens": 42445,
+      "ms": 26625.45
+    },
+    "online": {
+      "calls": 118,
+      "wins": 17,
+      "losses": 24,
+      "correct": 113,
+      "tokens": 25255,
+      "ms": 18149.389
+    },
+    "bm50": {
+      "calls": 128,
+      "wins": 21,
+      "losses": 27,
+      "correct": 114,
+      "tokens": 26435,
+      "ms": 18733.559
+    },
+    "margin50": {
+      "calls": 128,
+      "wins": 23,
+      "losses": 27,
+      "correct": 116,
+      "tokens": 26475,
+      "ms": 18690.812
+    },
+    "cover50": {
+      "calls": 128,
+      "wins": 22,
+      "losses": 24,
+      "correct": 118,
+      "tokens": 26398,
+      "ms": 18743.978
+    },
+    "option50": {
+      "calls": 128,
+      "wins": 16,
+      "losses": 25,
+      "correct": 111,
+      "tokens": 26841,
+      "ms": 18975.948
+    },
+    "relevance50": {
+      "calls": 128,
+      "wins": 19,
+      "losses": 29,
+      "correct": 110,
+      "tokens": 26423,
+      "ms": 18717.912
+    },
+    "binary50": {
+      "calls": 128,
+      "wins": 18,
+      "losses": 29,
+      "correct": 109,
+      "tokens": 26504,
+      "ms": 18686.52
+    },
+    "utility50": {
+      "calls": 128,
+      "wins": 20,
+      "losses": 26,
+      "correct": 114,
+      "tokens": 26541,
+      "ms": 18755.792
+    },
+    "bm75": {
+      "calls": 192,
+      "wins": 29,
+      "losses": 37,
+      "correct": 112,
+      "tokens": 34299,
+      "ms": 22637.687
+    },
+    "margin75": {
+      "calls": 192,
+      "wins": 28,
+      "losses": 35,
+      "correct": 113,
+      "tokens": 34422,
+      "ms": 22712.844
+    },
+    "cover75": {
+      "calls": 192,
+      "wins": 27,
+      "losses": 37,
+      "correct": 110,
+      "tokens": 34267,
+      "ms": 22616.792
+    },
+    "option75": {
+      "calls": 192,
+      "wins": 26,
+      "losses": 37,
+      "correct": 109,
+      "tokens": 34512,
+      "ms": 22695.4
+    },
+    "relevance75": {
+      "calls": 192,
+      "wins": 28,
+      "losses": 37,
+      "correct": 111,
+      "tokens": 34358,
+      "ms": 22630.379
+    },
+    "binary75": {
+      "calls": 192,
+      "wins": 28,
+      "losses": 38,
+      "correct": 110,
+      "tokens": 34453,
+      "ms": 22670.33
+    },
+    "utility75": {
+      "calls": 192,
+      "wins": 28,
+      "losses": 38,
+      "correct": 110,
+      "tokens": 34358,
+      "ms": 22692.668
+    }
+  },
+  "qwen_book": {
+    "never": {
+      "calls": 0,
+      "wins": 0,
+      "losses": 0,
+      "correct": 138,
+      "tokens": 13828,
+      "ms": 54289.652
+    },
+    "always": {
+      "calls": 256,
+      "wins": 34,
+      "losses": 52,
+      "correct": 120,
+      "tokens": 17213,
+      "ms": 66243.643
+    },
+    "online": {
+      "calls": 129,
+      "wins": 18,
+      "losses": 29,
+      "correct": 127,
+      "tokens": 15515,
+      "ms": 60804.882
+    },
+    "bm50": {
+      "calls": 128,
+      "wins": 20,
+      "losses": 24,
+      "correct": 134,
+      "tokens": 15603,
+      "ms": 60756.939
+    },
+    "margin50": {
+      "calls": 128,
+      "wins": 16,
+      "losses": 29,
+      "correct": 125,
+      "tokens": 15499,
+      "ms": 60386.863
+    },
+    "cover50": {
+      "calls": 128,
+      "wins": 20,
+      "losses": 23,
+      "correct": 135,
+      "tokens": 15625,
+      "ms": 60633.119
+    },
+    "option50": {
+      "calls": 128,
+      "wins": 18,
+      "losses": 29,
+      "correct": 127,
+      "tokens": 15477,
+      "ms": 60248.803
+    },
+    "relevance50": {
+      "calls": 128,
+      "wins": 17,
+      "losses": 25,
+      "correct": 130,
+      "tokens": 15533,
+      "ms": 60835.799
+    },
+    "binary50": {
+      "calls": 128,
+      "wins": 17,
+      "losses": 30,
+      "correct": 125,
+      "tokens": 15532,
+      "ms": 60878.396
+    },
+    "utility50": {
+      "calls": 128,
+      "wins": 18,
+      "losses": 28,
+      "correct": 128,
+      "tokens": 15507,
+      "ms": 60781.044
+    },
+    "bm75": {
+      "calls": 192,
+      "wins": 28,
+      "losses": 38,
+      "correct": 128,
+      "tokens": 16420,
+      "ms": 63615.026
+    },
+    "margin75": {
+      "calls": 192,
+      "wins": 26,
+      "losses": 36,
+      "correct": 128,
+      "tokens": 16352,
+      "ms": 63043.89
+    },
+    "cover75": {
+      "calls": 192,
+      "wins": 27,
+      "losses": 34,
+      "correct": 131,
+      "tokens": 16491,
+      "ms": 64181.703
+    },
+    "option75": {
+      "calls": 192,
+      "wins": 26,
+      "losses": 40,
+      "correct": 124,
+      "tokens": 16318,
+      "ms": 63279.424
+    },
+    "relevance75": {
+      "calls": 192,
+      "wins": 28,
+      "losses": 39,
+      "correct": 127,
+      "tokens": 16321,
+      "ms": 63702.512
+    },
+    "binary75": {
+      "calls": 192,
+      "wins": 28,
+      "losses": 39,
+      "correct": 127,
+      "tokens": 16392,
+      "ms": 63333.274
+    },
+    "utility75": {
+      "calls": 192,
+      "wins": 27,
+      "losses": 40,
+      "correct": 125,
+      "tokens": 16340,
+      "ms": 63248.34
+    }
+  },
+  "qwen_reading": {
+    "never": {
+      "calls": 0,
+      "wins": 0,
+      "losses": 0,
+      "correct": 105,
+      "tokens": 16713,
+      "ms": 88128.131
+    },
+    "always": {
+      "calls": 256,
+      "wins": 46,
+      "losses": 27,
+      "correct": 124,
+      "tokens": 46448,
+      "ms": 205851.776
+    },
+    "online": {
+      "calls": 171,
+      "wins": 30,
+      "losses": 25,
+      "correct": 110,
+      "tokens": 36343,
+      "ms": 166284.445
+    },
+    "bm50": {
+      "calls": 128,
+      "wins": 28,
+      "losses": 15,
+      "correct": 118,
+      "tokens": 31460,
+      "ms": 147679.85
+    },
+    "margin50": {
+      "calls": 128,
+      "wins": 27,
+      "losses": 16,
+      "correct": 116,
+      "tokens": 31505,
+      "ms": 148013.282
+    },
+    "cover50": {
+      "calls": 128,
+      "wins": 24,
+      "losses": 19,
+      "correct": 110,
+      "tokens": 31567,
+      "ms": 147131.264
+    },
+    "option50": {
+      "calls": 128,
+      "wins": 24,
+      "losses": 16,
+      "correct": 113,
+      "tokens": 31509,
+      "ms": 146695.751
+    },
+    "relevance50": {
+      "calls": 128,
+      "wins": 29,
+      "losses": 15,
+      "correct": 119,
+      "tokens": 31349,
+      "ms": 147295.321
+    },
+    "binary50": {
+      "calls": 128,
+      "wins": 24,
+      "losses": 22,
+      "correct": 107,
+      "tokens": 31452,
+      "ms": 148325.83
+    },
+    "utility50": {
+      "calls": 128,
+      "wins": 26,
+      "losses": 22,
+      "correct": 109,
+      "tokens": 31323,
+      "ms": 147850.047
+    },
+    "bm75": {
+      "calls": 192,
+      "wins": 37,
+      "losses": 22,
+      "correct": 120,
+      "tokens": 39025,
+      "ms": 176958.648
+    },
+    "margin75": {
+      "calls": 192,
+      "wins": 37,
+      "losses": 24,
+      "correct": 118,
+      "tokens": 39060,
+      "ms": 177153.221
+    },
+    "cover75": {
+      "calls": 192,
+      "wins": 35,
+      "losses": 23,
+      "correct": 117,
+      "tokens": 38940,
+      "ms": 176644.516
+    },
+    "option75": {
+      "calls": 192,
+      "wins": 34,
+      "losses": 21,
+      "correct": 118,
+      "tokens": 38945,
+      "ms": 175904.404
+    },
+    "relevance75": {
+      "calls": 192,
+      "wins": 39,
+      "losses": 23,
+      "correct": 121,
+      "tokens": 39047,
+      "ms": 176276.169
+    },
+    "binary75": {
+      "calls": 192,
+      "wins": 33,
+      "losses": 26,
+      "correct": 112,
+      "tokens": 38887,
+      "ms": 176071.512
+    },
+    "utility75": {
+      "calls": 192,
+      "wins": 32,
+      "losses": 25,
+      "correct": 112,
+      "tokens": 38879,
+      "ms": 175338.842
+    }
+  },
+  "qwen_biomedical": {
+    "never": {
+      "calls": 0,
+      "wins": 0,
+      "losses": 0,
+      "correct": 136,
+      "tokens": 12277,
+      "ms": 65934.197
+    },
+    "always": {
+      "calls": 256,
+      "wins": 15,
+      "losses": 21,
+      "correct": 130,
+      "tokens": 42097,
+      "ms": 191154.268
+    },
+    "online": {
+      "calls": 118,
+      "wins": 7,
+      "losses": 9,
+      "correct": 134,
+      "tokens": 25870,
+      "ms": 122446.968
+    },
+    "bm50": {
+      "calls": 128,
+      "wins": 7,
+      "losses": 8,
+      "correct": 135,
+      "tokens": 26758,
+      "ms": 126951.94
+    },
+    "margin50": {
+      "calls": 128,
+      "wins": 8,
+      "losses": 7,
+      "correct": 137,
+      "tokens": 26909,
+      "ms": 127642.175
+    },
+    "cover50": {
+      "calls": 128,
+      "wins": 9,
+      "losses": 8,
+      "correct": 137,
+      "tokens": 26926,
+      "ms": 127686.946
+    },
+    "option50": {
+      "calls": 128,
+      "wins": 7,
+      "losses": 7,
+      "correct": 136,
+      "tokens": 27511,
+      "ms": 137295.162
+    },
+    "relevance50": {
+      "calls": 128,
+      "wins": 8,
+      "losses": 7,
+      "correct": 137,
+      "tokens": 26918,
+      "ms": 127735.087
+    },
+    "binary50": {
+      "calls": 128,
+      "wins": 8,
+      "losses": 7,
+      "correct": 137,
+      "tokens": 27018,
+      "ms": 127881.446
+    },
+    "utility50": {
+      "calls": 128,
+      "wins": 8,
+      "losses": 9,
+      "correct": 135,
+      "tokens": 27057,
+      "ms": 127279.433
+    },
+    "bm75": {
+      "calls": 192,
+      "wins": 13,
+      "losses": 11,
+      "correct": 138,
+      "tokens": 34295,
+      "ms": 159548.608
+    },
+    "margin75": {
+      "calls": 192,
+      "wins": 11,
+      "losses": 13,
+      "correct": 134,
+      "tokens": 34420,
+      "ms": 159910.754
+    },
+    "cover75": {
+      "calls": 192,
+      "wins": 12,
+      "losses": 12,
+      "correct": 136,
+      "tokens": 34251,
+      "ms": 157894.973
+    },
+    "option75": {
+      "calls": 192,
+      "wins": 12,
+      "losses": 13,
+      "correct": 135,
+      "tokens": 34660,
+      "ms": 165084.084
+    },
+    "relevance75": {
+      "calls": 192,
+      "wins": 12,
+      "losses": 11,
+      "correct": 137,
+      "tokens": 34346,
+      "ms": 159363.482
+    },
+    "binary75": {
+      "calls": 192,
+      "wins": 10,
+      "losses": 14,
+      "correct": 132,
+      "tokens": 34514,
+      "ms": 160571.236
+    },
+    "utility75": {
+      "calls": 192,
+      "wins": 10,
+      "losses": 12,
+      "correct": 134,
+      "tokens": 34352,
+      "ms": 159384.826
+    }
+  },
+  "gemma_book": {
+    "never": {
+      "calls": 0,
+      "wins": 0,
+      "losses": 0,
+      "correct": 141,
+      "tokens": 13998,
+      "ms": 17538.55
+    },
+    "always": {
+      "calls": 256,
+      "wins": 30,
+      "losses": 42,
+      "correct": 129,
+      "tokens": 17304,
+      "ms": 17650.283
+    },
+    "online": {
+      "calls": 129,
+      "wins": 15,
+      "losses": 20,
+      "correct": 136,
+      "tokens": 15643,
+      "ms": 17664.561
+    },
+    "bm50": {
+      "calls": 128,
+      "wins": 16,
+      "losses": 20,
+      "correct": 137,
+      "tokens": 15730,
+      "ms": 17688.666
+    },
+    "margin50": {
+      "calls": 128,
+      "wins": 11,
+      "losses": 19,
+      "correct": 133,
+      "tokens": 15627,
+      "ms": 17670.827
+    },
+    "cover50": {
+      "calls": 128,
+      "wins": 16,
+      "losses": 18,
+      "correct": 139,
+      "tokens": 15754,
+      "ms": 17638.853
+    },
+    "option50": {
+      "calls": 128,
+      "wins": 13,
+      "losses": 24,
+      "correct": 130,
+      "tokens": 15605,
+      "ms": 17730.654
+    },
+    "relevance50": {
+      "calls": 128,
+      "wins": 13,
+      "losses": 21,
+      "correct": 133,
+      "tokens": 15660,
+      "ms": 17665.554
+    },
+    "binary50": {
+      "calls": 128,
+      "wins": 13,
+      "losses": 21,
+      "correct": 133,
+      "tokens": 15659,
+      "ms": 17664.951
+    },
+    "utility50": {
+      "calls": 128,
+      "wins": 15,
+      "losses": 20,
+      "correct": 136,
+      "tokens": 15635,
+      "ms": 17667.12
+    },
+    "bm75": {
+      "calls": 192,
+      "wins": 24,
+      "losses": 30,
+      "correct": 135,
+      "tokens": 16530,
+      "ms": 17672.747
+    },
+    "margin75": {
+      "calls": 192,
+      "wins": 20,
+      "losses": 31,
+      "correct": 130,
+      "tokens": 16462,
+      "ms": 17678.862
+    },
+    "cover75": {
+      "calls": 192,
+      "wins": 23,
+      "losses": 28,
+      "correct": 136,
+      "tokens": 16595,
+      "ms": 17632.339
+    },
+    "option75": {
+      "calls": 192,
+      "wins": 18,
+      "losses": 33,
+      "correct": 126,
+      "tokens": 16426,
+      "ms": 17669.997
+    },
+    "relevance75": {
+      "calls": 192,
+      "wins": 21,
+      "losses": 27,
+      "correct": 135,
+      "tokens": 16429,
+      "ms": 17713.095
+    },
+    "binary75": {
+      "calls": 192,
+      "wins": 23,
+      "losses": 31,
+      "correct": 133,
+      "tokens": 16501,
+      "ms": 17634.491
+    },
+    "utility75": {
+      "calls": 192,
+      "wins": 21,
+      "losses": 32,
+      "correct": 130,
+      "tokens": 16450,
+      "ms": 17642.755
+    }
+  },
+  "gemma_reading": {
+    "never": {
+      "calls": 0,
+      "wins": 0,
+      "losses": 0,
+      "correct": 84,
+      "tokens": 17649,
+      "ms": 17177.997
+    },
+    "always": {
+      "calls": 256,
+      "wins": 65,
+      "losses": 38,
+      "correct": 111,
+      "tokens": 47683,
+      "ms": 19659.705
+    },
+    "online": {
+      "calls": 171,
+      "wins": 48,
+      "losses": 25,
+      "correct": 107,
+      "tokens": 37487,
+      "ms": 19226.119
+    },
+    "bm50": {
+      "calls": 128,
+      "wins": 36,
+      "losses": 18,
+      "correct": 102,
+      "tokens": 32541,
+      "ms": 19071.062
+    },
+    "margin50": {
+      "calls": 128,
+      "wins": 35,
+      "losses": 19,
+      "correct": 100,
+      "tokens": 32581,
+      "ms": 19005.052
+    },
+    "cover50": {
+      "calls": 128,
+      "wins": 37,
+      "losses": 14,
+      "correct": 107,
+      "tokens": 32672,
+      "ms": 18951.022
+    },
+    "option50": {
+      "calls": 128,
+      "wins": 34,
+      "losses": 22,
+      "correct": 96,
+      "tokens": 32620,
+      "ms": 19033.663
+    },
+    "relevance50": {
+      "calls": 128,
+      "wins": 38,
+      "losses": 17,
+      "correct": 105,
+      "tokens": 32444,
+      "ms": 19039.566
+    },
+    "binary50": {
+      "calls": 128,
+      "wins": 40,
+      "losses": 23,
+      "correct": 101,
+      "tokens": 32588,
+      "ms": 19028.585
+    },
+    "utility50": {
+      "calls": 128,
+      "wins": 42,
+      "losses": 18,
+      "correct": 108,
+      "tokens": 32434,
+      "ms": 19010.877
+    },
+    "bm75": {
+      "calls": 192,
+      "wins": 51,
+      "losses": 26,
+      "correct": 109,
+      "tokens": 40186,
+      "ms": 19403.384
+    },
+    "margin75": {
+      "calls": 192,
+      "wins": 52,
+      "losses": 31,
+      "correct": 105,
+      "tokens": 40237,
+      "ms": 19367.027
+    },
+    "cover75": {
+      "calls": 192,
+      "wins": 52,
+      "losses": 29,
+      "correct": 107,
+      "tokens": 40129,
+      "ms": 19290.609
+    },
+    "option75": {
+      "calls": 192,
+      "wins": 50,
+      "losses": 29,
+      "correct": 105,
+      "tokens": 40125,
+      "ms": 19396.134
+    },
+    "relevance75": {
+      "calls": 192,
+      "wins": 50,
+      "losses": 26,
+      "correct": 108,
+      "tokens": 40207,
+      "ms": 19349.691
+    },
+    "binary75": {
+      "calls": 192,
+      "wins": 49,
+      "losses": 29,
+      "correct": 104,
+      "tokens": 40050,
+      "ms": 19336.415
+    },
+    "utility75": {
+      "calls": 192,
+      "wins": 50,
+      "losses": 28,
+      "correct": 106,
+      "tokens": 40044,
+      "ms": 19349.112
+    }
+  },
+  "gemma_biomedical": {
+    "never": {
+      "calls": 0,
+      "wins": 0,
+      "losses": 0,
+      "correct": 99,
+      "tokens": 12393,
+      "ms": 17352.773
+    },
+    "always": {
+      "calls": 256,
+      "wins": 43,
+      "losses": 43,
+      "correct": 99,
+      "tokens": 40959,
+      "ms": 18710.041
+    },
+    "online": {
+      "calls": 118,
+      "wins": 22,
+      "losses": 18,
+      "correct": 103,
+      "tokens": 25410,
+      "ms": 18278.113
+    },
+    "bm50": {
+      "calls": 128,
+      "wins": 21,
+      "losses": 16,
+      "correct": 104,
+      "tokens": 26205,
+      "ms": 18302.835
+    },
+    "margin50": {
+      "calls": 128,
+      "wins": 21,
+      "losses": 15,
+      "correct": 105,
+      "tokens": 26372,
+      "ms": 18319.377
+    },
+    "cover50": {
+      "calls": 128,
+      "wins": 22,
+      "losses": 18,
+      "correct": 103,
+      "tokens": 26408,
+      "ms": 18327.69
+    },
+    "option50": {
+      "calls": 128,
+      "wins": 25,
+      "losses": 24,
+      "correct": 100,
+      "tokens": 26945,
+      "ms": 18255.892
+    },
+    "relevance50": {
+      "calls": 128,
+      "wins": 20,
+      "losses": 16,
+      "correct": 103,
+      "tokens": 26396,
+      "ms": 18321.002
+    },
+    "binary50": {
+      "calls": 128,
+      "wins": 21,
+      "losses": 20,
+      "correct": 100,
+      "tokens": 26497,
+      "ms": 18309.246
+    },
+    "utility50": {
+      "calls": 128,
+      "wins": 22,
+      "losses": 18,
+      "correct": 103,
+      "tokens": 26497,
+      "ms": 18307.703
+    },
+    "bm75": {
+      "calls": 192,
+      "wins": 33,
+      "losses": 28,
+      "correct": 104,
+      "tokens": 33459,
+      "ms": 18505.458
+    },
+    "margin75": {
+      "calls": 192,
+      "wins": 33,
+      "losses": 27,
+      "correct": 105,
+      "tokens": 33583,
+      "ms": 18485.326
+    },
+    "cover75": {
+      "calls": 192,
+      "wins": 32,
+      "losses": 26,
+      "correct": 105,
+      "tokens": 33435,
+      "ms": 18487.188
+    },
+    "option75": {
+      "calls": 192,
+      "wins": 36,
+      "losses": 37,
+      "correct": 98,
+      "tokens": 33828,
+      "ms": 18483.722
+    },
+    "relevance75": {
+      "calls": 192,
+      "wins": 34,
+      "losses": 27,
+      "correct": 106,
+      "tokens": 33494,
+      "ms": 18518.967
+    },
+    "binary75": {
+      "calls": 192,
+      "wins": 32,
+      "losses": 32,
+      "correct": 99,
+      "tokens": 33653,
+      "ms": 18532.403
+    },
+    "utility75": {
+      "calls": 192,
+      "wins": 31,
+      "losses": 32,
+      "correct": 98,
+      "tokens": 33503,
+      "ms": 18524.37
+    }
+  }
+}
