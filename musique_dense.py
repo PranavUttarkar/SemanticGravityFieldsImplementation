@@ -28,16 +28,8 @@ def top(scores,k):
     return idx[np.argsort(-scores[idx],kind='stable')]
 
 
-def run():
+def load_encoder():
     from transformers import AutoTokenizer,AutoModel
-    from setup_data import REV
-    data=Path('.models/RULER/scripts/data/synthetic/json')
-    download('https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v2.0.json',data/'squad.json')
-    download('https://huggingface.co/datasets/namlh2004/hotpotqa/resolve/7e54db4656209750ff487f6fdf8e39a66dba136b/hotpot_dev_distractor_v1.json',data/'hotpotqa.json')
-    download(f'https://huggingface.co/google/gemma-4-E2B-it/resolve/{REV}/tokenizer.json','.models/gemma/tokenizer.json')
-    body,n,cases=prepare()
-    from clean import digest
-    assert digest(body)=='a01342761e8748695ca923b13e50f4c107c788344bd62fab009d485269eb96fd'
     model_id='sentence-transformers/all-MiniLM-L6-v2'
     tokenizer=AutoTokenizer.from_pretrained(model_id,revision=REVISION,trust_remote_code=False)
     model=AutoModel.from_pretrained(model_id,revision=REVISION,trust_remote_code=False).cuda().eval().half()
@@ -48,6 +40,19 @@ def run():
         hidden=model(**token).last_hidden_state.float()
         mask=token['attention_mask'][...,None]
         return torch.nn.functional.normalize((hidden*mask).sum(1)/mask.sum(1),dim=1).cpu().numpy()
+    return encode
+
+
+def run():
+    from setup_data import REV
+    data=Path('.models/RULER/scripts/data/synthetic/json')
+    download('https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v2.0.json',data/'squad.json')
+    download('https://huggingface.co/datasets/namlh2004/hotpotqa/resolve/7e54db4656209750ff487f6fdf8e39a66dba136b/hotpot_dev_distractor_v1.json',data/'hotpotqa.json')
+    download(f'https://huggingface.co/google/gemma-4-E2B-it/resolve/{REV}/tokenizer.json','.models/gemma/tokenizer.json')
+    body,n,cases=prepare()
+    from clean import digest
+    assert digest(body)=='a01342761e8748695ca923b13e50f4c107c788344bd62fab009d485269eb96fd'
+    encode=load_encoder()
     texts=body.strip().split('\n\n')
     position={s:i for i,s in enumerate(texts)}
     start=time.perf_counter()
