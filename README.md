@@ -16,6 +16,8 @@ If you could read a library once, what would you keep and how would you file it 
 
 ### Current evidence
 
+The [MuSiQue experiment](MUSIQUE.md) uses an independent 4,194,292-token collection and measures connected evidence retrieval on 400 held-out questions. Two-hop graph expansion raised complete six-passage retrieval from 81 to 90 questions and the candidate ceiling from 117 to 156, with higher query cost. This motivates comparing compact semantic embeddings under a fixed memory budget.
+
 [Reader-aware memory delivery](UTILITY.md) measures both helpful and harmful context on four readers. The trained utility model struggled to transfer, and a raw retrieval score gate achieved higher accuracy at the same delivery budget. [The four-million-token readout study](READOUT.md) compares span extraction and language generation on the same evidence and audits the remaining answer failures.
 
 [Can a recommender follow a changing fact?](WORLDS.md) A one-message policy calibrated on invented histories recovered the updated evidence on 40 of 70 questions versus 20 for BM25. It lost 11 hits on 64 stable questions. Across five separate document retrieval tests, a compressed fixed-weight index used 33–37% fewer counted bytes than compiled BM25S with a common text store. Synthetic scoring did not consistently beat the fixed weights.
