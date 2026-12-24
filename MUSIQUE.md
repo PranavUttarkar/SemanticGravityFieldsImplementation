@@ -85,3 +85,19 @@ Binary semantic fusion improved F1 by 2.24 points over linked retrieval (95% pai
 The absolute answer scores expose the remaining gap. None of the approaches is competitive with strong multi-hop QA systems on this mixed-corpus benchmark, and the efficiency gain against BM25 has an uncertain answer-quality improvement. The evidence currently supports prioritizing mechanisms for discovering later hops and consolidating neighborhood information during ingestion.
 
 Version 54 tests a query-independent propagation mechanism. It mixes each document embedding with the one-hop and two-hop aggregate embeddings of title-linked neighbors before converting it to a 48-byte, 384-bit address. Every variation uses the same online index size and asymmetric query scoring. Alpha is selected on rows 0–399 and evaluated on rows 400–799, preserving the remaining joint holdout. The shared split and reader-input protocol are recorded in [SHARED_EVAL.md](SHARED_EVAL.md).
+
+## Matched-size consolidation result
+
+Version 54 completed. At ingestion, 208,774 directed adjacency entries were constructed in 12.91 seconds after semantic encoding (57.73 seconds). Each document address was exactly 384 bits before and after consolidation. The adjacency and intermediate floating-point vectors are needed during construction, then discarded for online search. All methods consume the same lexical candidates.
+
+| Policy selected on 400 development questions | Complete supports on held-out 400 | Direct address |
+|---|---:|---:|
+| Two-hop mixture, alpha 1.0, top 4 | 58 | 61 |
+| One-hop mixture, alpha 0.5, top 6 | 87 | 85 |
+| Two-hop mixture, alpha 0.5, top 64 | 181 | 175 |
+
+The held-out improvements at six and 64 were 0.5 and 1.5 points, with paired 95% intervals −1.75 to +2.75 and −0.75 to +3.75. Median query time, including encoding and lexical lookup, was approximately 42.6 ms for either representation. The effect is too small to establish an accuracy advantage. See [all 800 rows](results/musique_propagate_compact.json).
+
+Related work includes [NexusRAG](https://arxiv.org/abs/2609.37661), which performs neighborhood-guided semantic and structural propagation, and [Semantic Gain Graphs](https://arxiv.org/abs/2610.15285), which model the utility of combining evidence. [RaBitQ](https://arxiv.org/abs/2405.12497) provides an established randomized vector quantization baseline. Our direct sign code and neighborhood mixture need comparisons to these stronger methods before any originality or state-of-the-art claim.
+
+Version 55 fits two small residual address transformations to real training questions and supporting passages, with explicit distractors. The query retains real values and the document representation is binarized with a straight-through gradient approximation. The two transformations have 393,216 parameter bytes in FP32. The deployed bits remain 48 bytes per document; the parameter cost must be included when comparing resulting index sizes. The held-out 400 development questions are unchanged. The model was trained on the separate MuSiQue train split, not on those questions. [Training code](musique_learned_bits.py).
