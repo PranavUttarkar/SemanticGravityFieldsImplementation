@@ -16,7 +16,7 @@ If you could read a library once, what would you keep and how would you file it 
 
 ### Current evidence
 
-The [MuSiQue experiment](MUSIQUE.md) uses an independent 4,194,292-token collection and measures connected evidence retrieval on 400 held-out questions. Two-hop graph expansion raised complete six-passage retrieval from 81 to 90 questions and the candidate ceiling from 117 to 156, with higher query cost. This motivates comparing compact semantic embeddings under a fixed memory budget.
+The [MuSiQue experiment](MUSIQUE.md) uses a 4,194,292-token collection and 400 development questions. At a six-passage budget, adding ingest-time passage links to a learned reranker raised complete support from 87 to 101 questions. The explored candidate pools contained complete support for 223 questions, including just 12 of 70 four-hop questions. The next bottleneck is finding evidence across more hops within a fixed search budget.
 
 [Reader-aware memory delivery](UTILITY.md) measures both helpful and harmful context on four readers. The trained utility model struggled to transfer, and a raw retrieval score gate achieved higher accuracy at the same delivery budget. [The four-million-token readout study](READOUT.md) compares span extraction and language generation on the same evidence and audits the remaining answer failures.
 

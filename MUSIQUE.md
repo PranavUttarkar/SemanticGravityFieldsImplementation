@@ -130,3 +130,46 @@ Version 56 trained the continuous-state controller for five epochs. Mean trainin
 The recurrent model lost to fixed feedback. One promising outcome is the increase in the complete candidate ceiling to 223/400. The six-passage selection fails to exploit most of that headroom. See [all latent-controller measurements](results/musique_latent_compact.json). Existing work on chained dense retrieval includes [MDR](https://arxiv.org/abs/2009.12756) and [BeamDR](https://arxiv.org/abs/2104.05883). The latent policy needs these stronger controls to establish any new contribution.
 
 Version 57 trains a passage selector over the candidates found by four iterations of fixed feedback, using only score and rank features plus optional ingest-time adjacency. Both versions use the same 48-byte codes and candidate pool. Training uses rows 0–399 and evaluation rows 400–799. The model and graph overhead are measured explicitly. The full 800–919 reader bundle remains preserved for coordinated pruning work.
+
+## Reranking latent feedback candidates
+
+Kaggle version 57 held candidate generation fixed and trained two pointwise rankers on rows 0–399. Both receive the same scored passage pool from four packed semantic scans and lexical retrieval. The graph arm also receives ingest-time adjacency to the four feedback selections. The source, questions, 48-byte document codes and evidence budgets are identical across the paired ranking comparisons. The 400 evaluation questions (rows 400–799) are development data. No answer generation was performed in this run.
+
+| Reranking policy | Complete support @4 | Complete support @6 | Mean online ms |
+|---|---:|---:|---:|
+| Lexical selector | 66/400 | 81/400 | — |
+| Fixed feedback | 36/400 | 88/400 | 84.19 |
+| Learned score and rank features | 70/400 | 87/400 | 84.86 |
+| Learned features with adjacency | 79/400 | 101/400 | 84.85 |
+| Any passage in the explored pool | 223/400 | 223/400 | — |
+
+Adjacency raises complete support by 2.25 points at four passages (paired 95% bootstrap interval +0.25 to +4.25) and 3.50 points at six (+1.50 to +5.50) over the learned ranker without adjacency features. The latency column times shared feature collection, including graph features in all three feedback rows. It cannot isolate the marginal cost of computing adjacency. The graph takes 1,806,380 bytes, about 53 bytes per passage, alongside 1,634,208 bytes of codes and the 13,845,079-byte lexical store. The serialized graph ranker is 123,145 bytes. These sizes exclude the encoder, tokenizer and transient working memory. Encoding took 57.22 seconds and graph construction 12.82 seconds.
+
+| Required supporting passages | Questions | All supports in explored pool | All supports in graph ranker's top six |
+|---|---:|---:|---:|
+| 2 | 196 | 143 | 88 |
+| 3 | 134 | 68 | 13 |
+| 4 | 70 | 12 | 0 |
+
+For 58 of 70 four-hop questions, the fixed exploration stage misses at least one required passage. For the other 12, graph reranking still misses support. A stronger test must change candidate generation and evidence selection independently. Compare single-path feedback, diverse multi-seed expansion and a strong iterative retriever under matched scan and candidate budgets. Report complete support at each expansion step, then freeze the reader and give it the same evidence budget across all arms. Treat 1120 onward as sealed pending the joint protocol. These results do not establish answer accuracy gains, a 4M sparse-KV advantage, or reproduction of SGF.
+
+[Run code](musique_feedback_rank.py) · [Kaggle notebook, version 57](https://www.kaggle.com/code/pranavuttarkar/gemma-sgf-ruler-replication) · [All 400 paired results](results/musique_feedback_rank_compact.json)
+
+## Four-round graph walk without a semantic encoder
+
+A local CPU experiment used lexical retrieval as a seed set on the same sealed corpus and the same 400 development questions. Two walks propagated rank-weighted seed mass for four rounds on the same title adjacency, keeping every lexical seed in each candidate pool. Diffusion sums mass across incoming paths. The strongest-path walk keeps the largest individual path score. Neither uses a learned scorer or query-specific links at ingestion.
+
+| Candidate generator | Mean pool size | All supports | Two-hop (196) | Three-hop (134) | Four-hop (70) |
+|---|---:|---:|---:|---:|---:|
+| Lexical seeds | 39.21 | 117 | 96 | 18 | 3 |
+| Strongest path @128 | 128 | 156 | 117 | 31 | 8 |
+| Diffusion @128 | 128 | 167 | 119 | 40 | 8 |
+| Strongest path @200 | 200 | 172 | 124 | 40 | 8 |
+| Diffusion @200 | 200 | 180 | 125 | 47 | 8 |
+| Packed semantic feedback, version 57 | 141.09 | 223 | 143 | 68 | 12 |
+
+Diffusion added 11.16 ms to the local mean lexical lookup of 45.88 ms. Strongest-path propagation added 16.46 ms. Both timings include forming both shortlist sizes. The 1,806,380-byte adjacency took 20.58 seconds to build. These measurements exclude peak workspace, and the separate Kaggle timing is not a same-device baseline.
+
+At 128 candidates, diffusion has complete support on 18 questions that the packed semantic pool misses, including four four-hop questions. The query-level union of the two complete-support sets covers 241 of 400 questions. This lower bound on an unrestricted candidate union does not measure performance after capping the merged pool. The relevant next comparison is to allocate a fixed number of candidate slots between graph and semantic search, then score the merged evidence with the same reader on every arm. The graph depends on title structure, so the gain needs testing when those cues are degraded.
+
+[CPU benchmark](musique_walk.py) · [All 400 measurements](results/musique_walk.jsonl)
