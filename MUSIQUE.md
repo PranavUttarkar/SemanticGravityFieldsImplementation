@@ -66,3 +66,22 @@ On the 200-question planning cohort (questions 920–1119), we supplied the benc
 ```sh
 python musique_report.py
 ```
+
+## Trained planner and actual Gemma answers
+
+Version 52 successfully trained the FLAN-T5 Small planner for 400 steps on 6,400 real questions. On the same 200 evaluation IDs as the annotated-plan diagnostic, its learned plan recovered all supports on 50 questions versus 42 for direct retrieval (+4 points, paired interval +1 to +7). Span-reader answer F1 was 16.56 versus 15.86 (+0.69 points, interval −3.42 to +4.88). Exact match went from 21 to 22. Mean lookup and planning time was 667 ms versus 40 ms; this excludes the final span answer. The benefit is too small for the additional compute.
+
+Version 53 completed the 120-question, four-policy same-reader comparison, using Gemma 4 E2B on T4 with the same maximum of four 180-token passages. The semantic arm uses one bit per document embedding dimension, asymmetric lookup, and reciprocal rank fusion with linked search. Unlike version 51, query encoding is timed as part of lookup. The graph arm uses the XGBoost ranker trained on rows 0–399. The [GPU measurements](results/musique_gpu_compact.json) retain all 480 observations.
+
+| Method | Exact match | Answer F1 | Complete support | Storage MB | Mean total s |
+|---|---:|---:|---:|---:|---:|
+| BM25 | 8/120 | 15.51 | 10/120 | 30.49 | 0.981 |
+| Linked | 7/120 | 16.17 | 21/120 | 13.85 | 0.857 |
+| Two-hop learned graph | 11/120 | 18.11 | 23/120 | 13.96 | 1.001 |
+| Binary semantic fusion | 11/120 | 18.42 | 18/120 | 15.48 | 0.895 |
+
+Binary semantic fusion improved F1 by 2.24 points over linked retrieval (95% paired interval −3.45 to +8.41), with 4.5% higher average query latency and 11.8% more counted index storage. It consumed 49.2% less counted storage than BM25, with 8.7% lower mean query latency. Mean active reader KV was 8.77 MB and mean incremental GPU peak was 89.78 MB. These byte counts exclude model weights, tokenizer and host runtime; MiniLM is an additional resident model for the semantic arm. Semantic encoding at ingestion took 67.14 seconds. The lexical methods also have ingestion costs, which are not timed in this runner.
+
+The absolute answer scores expose the remaining gap. None of the approaches is competitive with strong multi-hop QA systems on this mixed-corpus benchmark, and the efficiency gain against BM25 has an uncertain answer-quality improvement. The evidence currently supports prioritizing mechanisms for discovering later hops and consolidating neighborhood information during ingestion.
+
+Version 54 tests a query-independent propagation mechanism. It mixes each document embedding with the one-hop and two-hop aggregate embeddings of title-linked neighbors before converting it to a 48-byte, 384-bit address. Every variation uses the same online index size and asymmetric query scoring. Alpha is selected on rows 0–399 and evaluated on rows 400–799, preserving the remaining joint holdout. The shared split and reader-input protocol are recorded in [SHARED_EVAL.md](SHARED_EVAL.md).

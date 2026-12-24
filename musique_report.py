@@ -49,7 +49,7 @@ def plans(name):
 
 
 def gpu():
-    data=rows('musique_gpu')
+    _,data=compact('musique_gpu_compact')
     methods=sorted(set(r['method'] for r in data))
     cohorts={m:[r for r in data if r['method']==m] for m in methods}
     for name,group in cohorts.items():
@@ -68,4 +68,4 @@ if __name__=='__main__':
     dense()
     plans('musique_oracle')
     if Path('results/musique_plan.jsonl').exists():plans('musique_plan')
-    if Path('results/musique_gpu.jsonl').exists():gpu()
+    if Path('results/musique_gpu_compact.json').exists():gpu()
