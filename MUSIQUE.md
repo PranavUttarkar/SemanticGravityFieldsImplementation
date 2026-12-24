@@ -101,3 +101,17 @@ The held-out improvements at six and 64 were 0.5 and 1.5 points, with paired 95%
 Related work includes [NexusRAG](https://arxiv.org/abs/2609.37661), which performs neighborhood-guided semantic and structural propagation, and [Semantic Gain Graphs](https://arxiv.org/abs/2610.15285), which model the utility of combining evidence. [RaBitQ](https://arxiv.org/abs/2405.12497) provides an established randomized vector quantization baseline. Our direct sign code and neighborhood mixture need comparisons to these stronger methods before any originality or state-of-the-art claim.
 
 Version 55 fits two small residual address transformations to real training questions and supporting passages, with explicit distractors. The query retains real values and the document representation is binarized with a straight-through gradient approximation. The two transformations have 393,216 parameter bytes in FP32. The deployed bits remain 48 bytes per document; the parameter cost must be included when comparing resulting index sizes. The held-out 400 development questions are unchanged. The model was trained on the separate MuSiQue train split, not on those questions. [Training code](musique_learned_bits.py).
+
+## Supervised binary addresses
+
+Version 55 completed. The projection fit used 6,400 training question/passage tuples, four epochs and explicit distractors. It took 19.81 seconds after training embeddings were available. Re-encoding the 4M memory took 27.99 seconds. The learned binary code occupied 1,634,208 bytes, and the two residual projections added 393,216 bytes.
+
+| Equal retrieval budget, 400 development holdout queries | Complete support @4 | @6 | @64 | Median online ms |
+|---|---:|---:|---:|---:|
+| Frozen binary encoder + lexical fusion | 61 | 85 | 175 | 41.28 |
+| Trained binary encoder + lexical fusion | 53 | 77 | 168 | 41.59 |
+| Trained FP16 encoder + lexical fusion | 55 | 78 | 175 | 62.41 |
+
+Learning the projection reduced accuracy. The paired 95% interval for its change at six passages was −4.25 to +0.25 percentage points. The FP16 version also failed to recover the frozen encoder's top-six accuracy. The paired results are in [the compact archive](results/musique_learned_bits_compact.json).
+
+The next experiment (version 56) trains a continuous latent state on the ordered support sequences from real training examples. After each read, a residual neural transition updates the state from the original query, the previous state, and the selected binary document address. The memory itself remains frozen and bit-packed. The sequential policy predicts the next retrieval without producing textual intermediate answers or receiving gold intermediates. It competes with repeated static query retrieval and fixed relevance feedback at the same four-step search budget. [Implementation](musique_latent.py).
