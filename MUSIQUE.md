@@ -115,3 +115,18 @@ Version 55 completed. The projection fit used 6,400 training question/passage tu
 Learning the projection reduced accuracy. The paired 95% interval for its change at six passages was −4.25 to +0.25 percentage points. The FP16 version also failed to recover the frozen encoder's top-six accuracy. The paired results are in [the compact archive](results/musique_learned_bits_compact.json).
 
 The next experiment (version 56) trains a continuous latent state on the ordered support sequences from real training examples. After each read, a residual neural transition updates the state from the original query, the previous state, and the selected binary document address. The memory itself remains frozen and bit-packed. The sequential policy predicts the next retrieval without producing textual intermediate answers or receiving gold intermediates. It competes with repeated static query retrieval and fixed relevance feedback at the same four-step search budget. [Implementation](musique_latent.py).
+
+## Latent sequential retrieval
+
+Version 56 trained the continuous-state controller for five epochs. Mean training loss fell from 1.47 to 0.52. It used 985,088 bytes of controller parameters, in addition to the fixed 1,634,208-byte document codes. Controller fitting after training embeddings took 32.05 seconds and collection encoding took 28.21 seconds.
+
+| Held-out 400 queries | All supports @4 | @6 | All supports in explored candidate union | Median online ms |
+|---|---:|---:|---:|---:|
+| Existing linked lexical | 66 | 81 | 117 in original shortlist | see prior table |
+| Repeated static query | 39 | 87 | 197 | 74.04 |
+| Fixed latent relevance feedback | 36 | 88 | 223 | 74.59 |
+| Learned recurrent controller | 26 | 75 | 209 | 76.21 |
+
+The recurrent model lost to fixed feedback. One promising outcome is the increase in the complete candidate ceiling to 223/400. The six-passage selection fails to exploit most of that headroom. See [all latent-controller measurements](results/musique_latent_compact.json). Existing work on chained dense retrieval includes [MDR](https://arxiv.org/abs/2009.12756) and [BeamDR](https://arxiv.org/abs/2104.05883). The latent policy needs these stronger controls to establish any new contribution.
+
+Version 57 trains a passage selector over the candidates found by four iterations of fixed feedback, using only score and rank features plus optional ingest-time adjacency. Both versions use the same 48-byte codes and candidate pool. Training uses rows 0–399 and evaluation rows 400–799. The model and graph overhead are measured explicitly. The full 800–919 reader bundle remains preserved for coordinated pruning work.
